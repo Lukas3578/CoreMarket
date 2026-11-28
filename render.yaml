@@ -13,3 +13,8 @@ services:
         value: https://hugo.vortexpvp.eu/api/public
       - key: DISCORD_INVITE
         value: https://discord.gg/UT6dYchUB
+      # Marktplatz-Speicher auf dem Code-Server. Werte nur im Render-Dashboard eintragen (Environment), nie hier.
+      - key: MARKT_SPEICHER_URL
+        sync: false
+      - key: MARKT_SPEICHER_TOKEN
+        sync: false

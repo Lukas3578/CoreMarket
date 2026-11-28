@@ -8,9 +8,10 @@
  *    Erst wenn beide bewertet haben, ist der Deal abgeschlossen. Vorher kann jeder abbrechen.
  *  - Ruf: Summe der Bewertungen, die ein Spieler bekommen hat.
  *
- * CoreMarket ist nur Vermittler und haftet für nichts. Gespeichert wird alles in einer JSON-Datei
- * (MARKT_DATEI). Die Datei muss auf einem dauerhaften Speicher liegen, sonst ist alles nach einem
- * Neustart weg (z. B. Render Free).
+ * CoreMarket ist nur Vermittler und haftet für nichts. Gespeichert wird entweder
+ *  - im CoreMarket-Speicher auf dem Code-Server (MARKT_SPEICHER_URL + MARKT_SPEICHER_TOKEN, siehe speicher/server.js), oder
+ *  - in einer JSON-Datei (MARKT_DATEI). Die muss auf einem dauerhaften Speicher liegen, sonst ist alles
+ *    nach einem Neustart weg (z. B. Render Free).
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -29,15 +30,90 @@ const id = () => crypto.randomBytes(8).toString('hex');
 const fehler = (status, text) => Object.assign(new Error(text), { status });
 const sauber = (t, max) => String(t ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim().slice(0, max);
 
-module.exports = function markt({ datei, holeKunde, spawnerNamen, dauerhaft }) {
+module.exports = function markt({ datei, speicher, holeKunde, spawnerNamen, dauerhaft }) {
   /* ---------- Speicher ---------- */
-  let D = { angebote: [], deals: [], version: 1 };
-  try {
-    if (fs.existsSync(datei)) D = { ...D, ...JSON.parse(fs.readFileSync(datei, 'utf8')) };
-  } catch (e) { console.error('[markt] Datei kaputt, starte leer:', e.message); }
+  const LEER = () => ({ angebote: [], deals: [], version: 1 });
+  let D = LEER();
+  const fern = Boolean(speicher?.url && speicher?.token);
+  // Fern-Speicher: Zustand der Verbindung (für /health und Fehlermeldungen)
+  const SP = { geladen: !fern, rev: null, schmutzig: false, laeuft: false, versuch: 0, fehler: '', letzterErfolg: 0, ladeVersuch: 0 };
+  let bereitLos; const bereit = new Promise(r => { bereitLos = r; });
+  if (!fern) {
+    try {
+      if (fs.existsSync(datei)) D = { ...D, ...JSON.parse(fs.readFileSync(datei, 'utf8')) };
+    } catch (e) { console.error('[markt] Datei kaputt, starte leer:', e.message); }
+    bereitLos();
+  }
+  const speicherUrl = fern ? String(speicher.url).replace(/\/+$/, '').replace(/(\/markt)?$/, '/markt') : '';
+  const warte = ms => new Promise(r => setTimeout(r, ms));
+  async function anfrage(method, body, kopf = {}) {
+    const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), 15000);
+    try {
+      return await fetch(speicherUrl, { method, signal: ctrl.signal, body, headers: { authorization: `Bearer ${speicher.token}`, 'user-agent': 'CoreMarket-Website', ...(body ? { 'content-type': 'application/json' } : {}), ...kopf } });
+    } finally { clearTimeout(t); }
+  }
+  async function fernLesen() {
+    const r = await anfrage('GET');
+    if (!r.ok) throw new Error(`Speicher antwortet mit HTTP ${r.status}${r.status === 401 ? ' (Token falsch?)' : ''}`);
+    const d = JSON.parse(await r.text());
+    if (!Array.isArray(d.angebote) || !Array.isArray(d.deals)) throw new Error('Speicher liefert ein falsches Format');
+    return { d, rev: r.headers.get('x-rev') };
+  }
+  // Beim Start laden. Solange das nicht geklappt hat, wird NICHTS geschrieben (sonst würde ein leerer Stand die echten Daten überschreiben).
+  async function laden() {
+    try {
+      const { d, rev } = await fernLesen();
+      D = { ...LEER(), ...d }; SP.rev = rev; SP.geladen = true; SP.fehler = ''; SP.letzterErfolg = Date.now();
+      console.log(`[markt] Vom Speicher geladen: ${D.angebote.length} Angebote, ${D.deals.length} Deals (Version ${rev})`);
+      rufNeu(); bereitLos(); aufraeumen();
+    } catch (e) {
+      SP.ladeVersuch++; SP.fehler = e.name === 'AbortError' ? 'Speicher antwortet nicht' : e.message;
+      const ms = Math.min(60000, 2000 * 2 ** Math.min(5, SP.ladeVersuch - 1));
+      console.error(`[markt] Laden vom Speicher fehlgeschlagen (${SP.fehler}), neuer Versuch in ${ms / 1000} s`);
+      setTimeout(laden, ms).unref?.();
+    }
+  }
+  // Zwei Stände zusammenführen (nur nötig, wenn kurz zwei Website-Instanzen laufen, z. B. beim Deploy)
+  const DEAL_RANG = { offen: 0, abgelaufen: 1, abgebrochen: 2, abgeschlossen: 3 };
+  function zusammenfuehren(a, b) {
+    const ang = new Map();
+    for (const x of [...b.angebote, ...a.angebote]) { const y = ang.get(x.id); if (!y || (x.geaendert || 0) >= (y.geaendert || 0)) ang.set(x.id, x); }
+    const deals = new Map();
+    for (const x of [...b.deals, ...a.deals]) {
+      const y = deals.get(x.id);
+      if (!y) { deals.set(x.id, x); continue; }
+      const bew = { ...(y.bewertungen || {}), ...(x.bewertungen || {}) };
+      const besser = (DEAL_RANG[x.status] ?? 0) >= (DEAL_RANG[y.status] ?? 0) ? x : y;
+      const m = { ...besser, bewertungen: bew };
+      if (m.status === 'offen' && Object.keys(bew).length >= 2) { m.status = 'abgeschlossen'; m.ende = m.ende || Date.now(); }
+      deals.set(x.id, m);
+    }
+    return { ...b, ...a, angebote: [...ang.values()].sort((p, q) => p.at - q.at), deals: [...deals.values()].sort((p, q) => p.at - q.at) };
+  }
+  async function hochladen() {
+    if (!fern || !SP.geladen || SP.laeuft || !SP.schmutzig) return;
+    SP.laeuft = true; SP.schmutzig = false;
+    try {
+      const r = await anfrage('PUT', JSON.stringify(D), SP.rev !== null ? { 'if-match': SP.rev } : {});
+      if (r.ok) { SP.rev = r.headers.get('x-rev') ?? SP.rev; SP.versuch = 0; SP.fehler = ''; SP.letzterErfolg = Date.now(); }
+      else if (r.status === 409) {
+        // Jemand anderes hat inzwischen geschrieben: neuen Stand holen, zusammenführen, nochmal schreiben
+        const { d, rev } = await fernLesen();
+        D = zusammenfuehren(D, d); SP.rev = rev; rufNeu(); SP.schmutzig = true;
+        console.log('[markt] Konflikt beim Speichern, Stände zusammengeführt');
+      } else throw new Error(`Speicher antwortet mit HTTP ${r.status}`);
+    } catch (e) {
+      SP.schmutzig = true; SP.versuch++; SP.fehler = e.name === 'AbortError' ? 'Speicher antwortet nicht' : e.message;
+      console.error(`[markt] Speichern fehlgeschlagen (${SP.fehler}), Versuch ${SP.versuch}`);
+    } finally {
+      SP.laeuft = false;
+      if (SP.schmutzig) setTimeout(hochladen, SP.versuch ? Math.min(60000, 1000 * 2 ** Math.min(6, SP.versuch)) : 300).unref?.();
+    }
+  }
   let speichernTimer = null;
   function speichern() {
     clearTimeout(speichernTimer);
+    if (fern) { if (!SP.geladen) return; SP.schmutzig = true; speichernTimer = setTimeout(hochladen, 1500); return; }   // gebündelt
     speichernTimer = setTimeout(() => {
       try {
         fs.mkdirSync(path.dirname(datei), { recursive: true });
@@ -48,8 +124,15 @@ module.exports = function markt({ datei, holeKunde, spawnerNamen, dauerhaft }) {
     }, 300);
   }
   const jetztSpeichern = () => { clearTimeout(speichernTimer); try { fs.mkdirSync(path.dirname(datei), { recursive: true }); fs.writeFileSync(datei + '.tmp', JSON.stringify(D)); fs.renameSync(datei + '.tmp', datei); } catch { /* egal */ } };
-  process.on('SIGTERM', jetztSpeichern);
-  process.on('SIGINT', jetztSpeichern);
+  // Beim Beenden: Datei sofort schreiben bzw. noch Offenes an den Speicher schicken (server.js wartet darauf)
+  async function abschliessen(maxMs = 8000) {
+    if (!fern) return jetztSpeichern();
+    clearTimeout(speichernTimer);
+    const bis = Date.now() + maxMs;
+    while (Date.now() < bis && (SP.schmutzig || SP.laeuft) && SP.geladen) { if (!SP.laeuft) await hochladen(); else await warte(100); if (SP.schmutzig && SP.versuch) await warte(500); }
+  }
+  if (!fern) { process.on('SIGTERM', jetztSpeichern); process.on('SIGINT', jetztSpeichern); }
+  const speicherStand = () => ({ art: fern ? 'speicher' : 'datei', geladen: SP.geladen, version: SP.rev, ungespeichert: SP.schmutzig || SP.laeuft, fehler: SP.fehler, letzterErfolg: SP.letzterErfolg || null });
 
   /* ---------- Spawner-Liste ---------- */
   function spawnerListe() {
@@ -82,8 +165,8 @@ module.exports = function markt({ datei, holeKunde, spawnerNamen, dauerhaft }) {
     D.angebote = D.angebote.filter(a => a.status === 'offen' || a.status === 'pausiert' || a.geaendert > Date.now() - 30 * 86400000);
     if (neu || vorher !== D.angebote.length) { rufNeu(); speichern(); }
   }
-  setInterval(aufraeumen, 10 * 60000).unref();
-  aufraeumen();
+  setInterval(() => { if (SP.geladen) aufraeumen(); }, 10 * 60000).unref();
+  if (fern) laden(); else aufraeumen();
 
   /* ---------- Ausgabe ---------- */
   const reserviert = a => D.deals.filter(d => d.angebot === a.id && d.status === 'offen').reduce((s, d) => s + d.menge, 0);
@@ -215,6 +298,7 @@ module.exports = function markt({ datei, holeKunde, spawnerNamen, dauerhaft }) {
   /* ---------- HTTP ---------- */
   async function http(req, res, url, body, json) {
     try {
+      if (!SP.geladen) { await Promise.race([bereit, warte(8000)]); if (!SP.geladen) return json(503, { error: 'Der Marktplatz lädt gerade seine Daten. Versuch es in einer Minute nochmal.' }); }
       if (req.method === 'GET' && url === '/api/markt') return json(200, uebersicht());
       let m;
       if (req.method === 'GET' && (m = url.match(/^\/api\/markt\/spawner\/([a-z0-9-]{1,40})$/))) { const s = spawnerSeite(m[1]); return s ? json(200, s) : json(404, { error: 'Diesen Spawner gibt es nicht.' }); }
@@ -236,5 +320,5 @@ module.exports = function markt({ datei, holeKunde, spawnerNamen, dauerhaft }) {
     }
   }
 
-  return { http, spawnerListe, spawnerName, ruf: rufVon, uebersicht };
+  return { http, spawnerListe, spawnerName, ruf: rufVon, uebersicht, abschliessen, speicherStand };
 };

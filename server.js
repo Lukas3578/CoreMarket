@@ -296,12 +296,14 @@ async function holeKunde(req) {
   } finally { clearTimeout(t); }
 }
 const MARKT_DATEI = process.env.MARKT_DATEI || path.join(__dirname, 'daten', 'markt.json');
+const MARKT_SPEICHER = process.env.MARKT_SPEICHER_URL && process.env.MARKT_SPEICHER_TOKEN ? { url: process.env.MARKT_SPEICHER_URL, token: process.env.MARKT_SPEICHER_TOKEN } : null;
 const MARKT = require('./markt')({
   datei: MARKT_DATEI,
+  speicher: MARKT_SPEICHER,
   holeKunde,
   spawnerNamen: () => (cache.daten?.preise?.spawner || []).map(x => x.name),
-  // Render (Free) löscht Dateien bei jedem Neustart. Mit MARKT_DATEI auf einer festen Platte ist es dauerhaft.
-  dauerhaft: !process.env.RENDER || Boolean(process.env.MARKT_DATEI),
+  // Render (Free) löscht Dateien bei jedem Neustart. Dauerhaft ist es mit dem Speicher auf dem Code-Server oder MARKT_DATEI auf einer festen Platte.
+  dauerhaft: !process.env.RENDER || Boolean(process.env.MARKT_DATEI) || Boolean(MARKT_SPEICHER),
 });
 async function marktHttp(req, res, url) {
   let body = {};
@@ -403,7 +405,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return senden(req, res, 405, 'Methode nicht erlaubt', { Allow: 'GET, HEAD', 'Content-Type': TYPEN['.txt'] });
     if (url.includes('..') || url.includes('\0')) return nichtGefunden(req, res);
 
-    if (url === '/health' || url === '/healthz') return json(req, res, 200, { ok: true, laufzeit: Math.round((Date.now() - START) / 1000), daten: cache.daten ? Math.round((Date.now() - cache.zeit) / 1000) + 's alt' : 'keine', fehler: cache.fehler });
+    if (url === '/health' || url === '/healthz') return json(req, res, 200, { ok: true, laufzeit: Math.round((Date.now() - START) / 1000), daten: cache.daten ? Math.round((Date.now() - cache.zeit) / 1000) + 's alt' : 'keine', fehler: cache.fehler, markt: MARKT.speicherStand() });
     if (url === '/api/preise' || url.startsWith('/api/preise/')) return await preise(req, res, url);
     if (url === '/api/spieler') return json(req, res, 200, SPIELER.top(40), { 'Cache-Control': 'public, max-age=60' });
     if (url.startsWith('/api/spieler/')) {
@@ -472,4 +474,5 @@ server.listen(PORT, () => {
   setInterval(holeDaten, CACHE_MS).unref();
 });
 
-for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 5000).unref(); });
+// Beim Beenden erst noch Offenes vom Marktplatz speichern (Render gibt dafür 30 Sekunden)
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { setTimeout(() => process.exit(0), 12000).unref(); Promise.resolve(MARKT.abschliessen(9000)).catch(() => {}).finally(() => { server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 2000).unref(); }); });

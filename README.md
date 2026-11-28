@@ -94,6 +94,9 @@ Dann `http://localhost:3000` öffnen. Mit `npm run dev` startet der Server bei j
 | `PREISE_API`      | Preise vom Bot (Preis-Scanner, ab Bot 4.2.0), Standard: `COREMARKET_API` + `/preise` |
 | `PREISE_DEMO`     | `auto` (Demo-Daten, bis der Bot echte liefert), `an` oder `aus` |
 | `ITEM_BILDER`     | Quelle der Item-Bilder, Standard: `https://assets.mcasset.cloud/1.21.4/assets/minecraft/textures/{art}/{id}.png` |
+| `MARKT_SPEICHER_URL`   | Adresse des Marktplatz-Speichers auf dem Code-Server, z. B. `https://markt-speicher.vortexpvp.eu` (siehe Marktplatz) |
+| `MARKT_SPEICHER_TOKEN` | geheimer Token des Speichers, nur im Render-Dashboard eintragen |
+| `MARKT_DATEI`          | nur ohne Speicher: Pfad der Marktplatz-Datei, Standard `daten/markt.json` |
 
 Eine Einladung, die im Bot eingetragen ist, hat Vorrang vor `DISCORD_INVITE`.
 
@@ -119,19 +122,43 @@ Unter `/markt` handeln Spieler Spawner untereinander (auch Spieler außerhalb de
 
 CoreMarket vermittelt nur und haftet nicht. Das steht auf jeder Marktplatz-Seite.
 
-**Speicher:** alles in `daten/markt.json` (oder Pfad aus `MARKT_DATEI`). Auf Render Free geht die Datei bei jedem Neustart verloren, dort zeigt die Seite einen Hinweis „Testbetrieb“. Dauerhaft läuft es auf dem Code-Server:
+**Speicher:** Die Website läuft auf Render, die Daten liegen dauerhaft auf dem Code-Server. Dafür gibt es den kleinen Dienst `speicher/server.js` (ohne Abhängigkeiten). Die Website lädt beim Start von dort und schickt Änderungen gebündelt zurück. Ohne `MARKT_SPEICHER_URL` und `MARKT_SPEICHER_TOKEN` speichert sie wie früher in `daten/markt.json` (auf Render Free steht dann „Testbetrieb“).
+
+So schützt der Aufbau die Daten:
+
+- Die Website schreibt erst, wenn sie die Daten vom Speicher geladen hat. Ist der Speicher beim Start nicht erreichbar, versucht sie es immer wieder und lehnt bis dahin neue Angebote und Deals mit einem Hinweis ab. Ein leerer Neustart kann so nie die echten Daten überschreiben.
+- Der Speicher lehnt jede Version ab, in der Deals fehlen, denn der Marktplatz löscht nie Deals.
+- Schreiben zwei Instanzen gleichzeitig (beim Deploy auf Render laufen kurz alte und neue), werden die Stände zusammengeführt.
+- Bei Fehlern versucht die Website es später erneut. Beim Beenden schickt sie noch alles Offene.
+- Der Speicher schreibt atomar und legt täglich ein Backup an (`backups/markt-JJJJ-MM-TT.json`, die letzten 14 Tage).
+- `/health` zeigt unter `markt`, ob geladen ist, welche Version und ob etwas noch nicht gespeichert ist.
+
+### Speicher auf dem Code-Server einrichten
 
 ```bash
-cd /app && git clone https://github.com/Lukas3578/CoreMarket.git coremarket-web
+mkdir -p /app/coremarket-speicher /app/coremarket-daten
+```
+Dann `speicher/server.js` und `speicher/speicher.env.example` aus diesem Repo nach `/app/coremarket-speicher/` kopieren und daraus `speicher.env` machen:
+```bash
+cd /app/coremarket-speicher && cp speicher.env.example speicher.env && chmod 600 speicher.env
 ```
 ```bash
-cd /app/coremarket-web && PORT=3100 MARKT_DATEI=/app/coremarket-daten/markt.json pm2 start server.js --name coremarket-web
+openssl rand -hex 32
 ```
+Die ausgegebene Zeichenkette in `speicher.env` hinter `SPEICHER_TOKEN=` eintragen. Dann starten:
 ```bash
-pm2 save
+cd /app/coremarket-speicher && pm2 start server.js --name coremarket-speicher && pm2 save
 ```
+Prüfen: `curl -s http://127.0.0.1:9310/health` muss `{"ok":true}` zeigen.
 
-Updates holen: `cd /app/coremarket-web && git pull && pm2 restart coremarket-web`. Den Ordner `/app/coremarket-daten` nie löschen, darin liegen alle Angebote, Deals und Bewertungen. Die Website ist dann auf Port 3100 erreichbar und braucht noch eine Domain bzw. einen Tunnel (z. B. wie beim Bot-Panel).
+Danach im Cloudflare-Tunnel eine öffentliche Adresse anlegen, z. B. `markt-speicher.vortexpvp.eu` → `http://localhost:9310` (genauso wie `hugo.vortexpvp.eu` für den Bot). Auf Render unter **Environment** eintragen:
+
+| Name | Wert |
+|---|---|
+| `MARKT_SPEICHER_URL` | `https://markt-speicher.vortexpvp.eu` |
+| `MARKT_SPEICHER_TOKEN` | derselbe Token wie in `speicher.env` |
+
+Ein Backup zurückspielen: `pm2 stop coremarket-speicher`, die gewünschte Datei aus `/app/coremarket-daten/backups/` über `/app/coremarket-daten/markt.json` kopieren, `pm2 start coremarket-speicher`, dann den Render-Dienst neu starten. Den Ordner `/app/coremarket-daten` nie löschen.
 
 ## Keep-Alive
 

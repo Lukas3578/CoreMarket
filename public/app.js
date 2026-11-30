@@ -301,34 +301,36 @@
   const iconCache = new Map();
   const BILD_VORLAGE = document.body.dataset.bilder || '';
   const SPAWNER_TEX = BILD_VORLAGE ? BILD_VORLAGE.replace('{art}', 'block').replace('{id}', 'spawner') : '';
+  /* Spawner als schräger Würfel (wie im Inventar): drei Käfig-Seiten, innen die Kreatur.
+   * Lädt die echte Spawner-Textur, liegt sie auf den Seiten; sonst ein selbst gezeichneter Käfig. */
+  let spiNr = 0;
   function spawnerIcon(name) {
     if (iconCache.has(name)) return iconCache.get(name);
-    const m = mob(name), r = [], kopfR = [];
-    let ziel = r;
-    const px = (x, y, f, w = 1, h = 1) => ziel.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"/>`);
-    const kopf = () => {
-      px(3, 3, m.b, 10, 10); px(3, 3, m.a, 9, 9);   // Mob-Kopf
-      px(4, 4, 'rgba(255,255,255,.3)', 3, 1);       // Glanz
-      px(4, 6, m.c, 3, 2); px(9, 6, m.c, 3, 2);     // Augen
-      if (m.id === 'creeper') { px(7, 8, m.c, 2, 3); px(6, 9, m.c, 1, 3); px(9, 9, m.c, 1, 3); }
-      else if (m.id === 'pig' || m.id === 'piglin' || m.id === 'zombified_piglin') px(6, 9, m.b, 4, 3);
-      else if (m.id === 'iron_golem' || m.id === 'villager') px(7, 8, m.b, 2, 4);
-      else px(5, 10, m.b, 6, 1);
-    };
-    px(1, 1, '#140f0b', 14, 14);                 // dunkles Innere
-    px(2, 10, '#5a2a0c', 12, 4); px(4, 12, '#a2480f', 8, 2); // Glut unten
-    kopf();
-    // Käfig: Rahmen und Gitterstäbe vor dem Mob (Ersatz, falls die echte Textur nicht lädt)
-    r.push('<g class="spi-gitter">');
-    const eisen = '#4b515d', dunkel = '#2b2f37';
-    px(0, 0, dunkel, 16, 1); px(0, 15, dunkel, 16, 1); px(0, 0, dunkel, 1, 16); px(15, 0, dunkel, 1, 16);
-    px(1, 1, eisen, 14, 1); px(1, 14, eisen, 14, 1); px(1, 1, eisen, 1, 14); px(14, 1, eisen, 1, 14);
-    for (const k of [5, 10]) { px(k, 2, 'rgba(75,81,93,.55)', 1, 12); px(2, k, 'rgba(75,81,93,.55)', 12, 1); }
-    r.push('</g>');
-    ziel = kopfR; kopf();
-    const mobSvg = `<svg class="spi-mob" viewBox="3 3 10 10" shape-rendering="crispEdges" aria-hidden="true">${kopfR.join('')}</svg>`;
-    const tex = SPAWNER_TEX ? `<img class="spi-tex" src="${esc(SPAWNER_TEX)}" alt="" width="16" height="16" decoding="async">${mobSvg}` : '';
-    const svg = `<span class="spi"><svg class="sp-svg" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">${r.join('')}</svg>${tex}</span>`;
+    const m = mob(name), nr = ++spiNr;
+    const px = (l, x, y, f, w = 1, h = 1) => l.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"/>`);
+    // Kopf der Kreatur (16er-Raster, sichtbar ist 3..13)
+    const kopf = [];
+    px(kopf, 3, 3, m.b, 10, 10); px(kopf, 3, 3, m.a, 9, 9);
+    px(kopf, 4, 4, 'rgba(255,255,255,.3)', 3, 1);
+    px(kopf, 4, 6, m.c, 3, 2); px(kopf, 9, 6, m.c, 3, 2);
+    if (m.id === 'creeper') { px(kopf, 7, 8, m.c, 2, 3); px(kopf, 6, 9, m.c, 1, 3); px(kopf, 9, 9, m.c, 1, 3); }
+    else if (m.id === 'pig' || m.id === 'piglin' || m.id === 'zombified_piglin') px(kopf, 6, 9, m.b, 4, 3);
+    else if (m.id === 'iron_golem' || m.id === 'villager') px(kopf, 7, 8, m.b, 2, 4);
+    else px(kopf, 5, 10, m.b, 6, 1);
+    // Eine Käfig-Seite (16×16): Ersatz-Gitter plus echte Textur darüber
+    const gitter = [], eisen = '#5b616d', dunkel = '#2b2f37';
+    px(gitter, 0, 0, dunkel, 16, 1); px(gitter, 0, 15, dunkel, 16, 1); px(gitter, 0, 0, dunkel, 1, 16); px(gitter, 15, 0, dunkel, 1, 16);
+    px(gitter, 1, 1, eisen, 14, 1); px(gitter, 1, 14, eisen, 14, 1); px(gitter, 1, 1, eisen, 1, 14); px(gitter, 14, 1, eisen, 1, 14);
+    px(gitter, 7.5, 2, eisen, 1, 12); px(gitter, 2, 7.5, eisen, 12, 1);
+    const seite = (matrix, hell) => `<g transform="matrix(${matrix})" style="filter:brightness(${hell})"><g class="spi-gitter">${gitter.join('')}</g>${SPAWNER_TEX ? `<image class="spi-bild" href="${esc(SPAWNER_TEX)}" width="16" height="16" preserveAspectRatio="none"/>` : ''}</g>`;
+    const glut = `spg${nr}`;
+    const svg = `<span class="spi spi-3d"><svg class="sp-svg" viewBox="0 0 32 32" aria-hidden="true">
+      <defs><radialGradient id="${glut}" cx="50%" cy="62%" r="55%"><stop offset="0" stop-color="${m.a}" stop-opacity=".8"/><stop offset=".55" stop-color="${m.b}" stop-opacity=".45"/><stop offset="1" stop-color="#0d0a08" stop-opacity="0"/></radialGradient></defs>
+      <polygon points="16,0 32,8 32,24 16,32 0,24 0,8" fill="#120d0a"/>
+      <polygon points="16,0 32,8 32,24 16,32 0,24 0,8" fill="url(#${glut})"/>
+      <g transform="translate(7,8.5) scale(1.8) translate(-3,-3)" shape-rendering="crispEdges" style="filter:drop-shadow(0 0 1.5px ${m.a})">${kopf.join('')}</g>
+      ${seite('1,0.5,-1,0.5,16,0', 1.2)}${seite('1,0.5,0,1,0,8', 0.95)}${seite('1,-0.5,0,1,16,16', 0.7)}
+    </svg>${SPAWNER_TEX ? `<img class="spi-tex" src="${esc(SPAWNER_TEX)}" alt="" width="1" height="1" decoding="async">` : ''}</span>`;
     iconCache.set(name, svg);
     return svg;
   }

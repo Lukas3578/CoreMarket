@@ -11,4 +11,4 @@ reihenfolge: 1
 | `/check Name` | Discord | prüfen, ob ein Spieler zu CoreMarket gehört |
 | `/vouch` | Discord | Händler nach dem Handel bewerten |
 
-Tickets öffnest du nicht per Befehl, sondern mit den Knöpfen **Ankauf** und **Verkauf** unter der Preisliste im Discord.
+Tickets öffnest du nicht per Befehl, sondern in der Preisliste im Discord: Drück auf den Spawner und wähl dann **Kaufen** oder **Verkaufen**. Mit `/ticket` geht es auch.

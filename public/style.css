@@ -1789,3 +1789,11 @@ a.zeile:hover .z-preis { transform: none !important; }
 [data-theme="hell"] .kaefig-inhalt .k-name { color: #f1eadc; }
 [data-theme="hell"] .kaefig-inhalt .k-art { color: #b4abc3; }
 [data-theme="hell"] .kaefig-inhalt .k-preis { color: #f2b23b; }
+
+/* Spawner als schräger Würfel: Die Textur liegt auf den Seiten im SVG, das <img> dient nur zum Erkennen, ob sie lädt */
+.spi-3d > .spi-tex { opacity: 0 !important; width: 1px !important; height: 1px !important; }
+.spi-3d.tex > .sp-svg { display: block; }
+.spi-3d:not(.tex) .spi-bild { display: none; }
+.spi-3d.tex .spi-gitter { display: none; }
+.spi-3d .sp-svg { image-rendering: auto; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .45)); }
+.spi-3d .spi-bild { image-rendering: pixelated; }

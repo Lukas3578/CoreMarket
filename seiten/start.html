@@ -1,133 +1,91 @@
-<div class="dash">
-  <h1 class="sr">CoreMarket – Spawner kaufen und verkaufen auf HugoSMP</h1>
-
-  <section class="dash-block" aria-labelledby="t-spawner">
-    <div class="dash-kopf">
-      <h2 id="t-spawner">Spawner</h2>
-      <div class="dash-links"><a href="/preise">Alle Preise</a><a href="/preise#rechner">Rechner</a></div>
-    </div>
-    <div class="chips" id="spawner-chips">
-      <span class="chip lade"></span><span class="chip lade"></span><span class="chip lade"></span><span class="chip lade"></span><span class="chip lade"></span>
-    </div>
-  </section>
-
-  <section class="ticker" id="ticker" aria-label="Live" hidden>
-    <a class="ticker-label" href="/live">Neu</a>
-    <div class="ticker-fenster"><div class="ticker-spur" id="ticker-spur"></div></div>
-  </section>
-
-  <section class="dash-block merk-block" id="merk-block" hidden>
-    <div class="dash-kopf"><h2>Deine Merkliste</h2><div class="dash-links"><a href="/merkliste">Alle ansehen</a></div></div>
-    <div class="chips" id="merk-chips"></div>
-  </section>
-
-  <section class="dash-oben">
-    <div class="karussell" id="karussell" aria-roledescription="Karussell" aria-label="Neuigkeiten">
-      <div class="k-spur" id="k-spur">
-        <article class="k-folie k-held" aria-roledescription="Folie">
-          <div class="k-text">
-            <h2>Spawner kaufen und verkaufen auf HugoSMP.</h2>
-            <p id="ueber">CoreMarket kauft und verkauft Spawner zu festen Preisen. Gehandelt wird über ein Ticket in unserem Discord, mit einem Händler aus CM0 oder CM1.</p>
-            <div class="aktionen"><a class="knopf discord-link" href="{{DISCORD}}" target="_blank" rel="noopener">Discord beitreten</a><a class="knopf zweit" href="/preise">Preise ansehen</a></div>
-          </div>
-          <figure class="kaefig-buehne k-bild" aria-label="Aktueller Spawner-Preis">
-            <div class="kaefig-schwebe"><div class="kaefig" id="kaefig">
-              <div class="kaefig-glut" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-              <div class="kaefig-kern" aria-hidden="true"><img src="/kristall.png" alt="" width="150" height="150"></div>
-              <div class="gitter" aria-hidden="true"></div>
-              <figcaption class="kaefig-inhalt" aria-live="polite">
-                <span class="k-name" id="k-name">Spawner</span>
-                <span class="k-preis" id="k-preis">…</span>
-                <span class="k-art" id="k-art">wird geladen</span>
-              </figcaption>
-            </div></div>
-          </figure>
-        </article>
-
-        <article class="k-folie k-spieler" aria-roledescription="Folie">
-          <div class="k-text">
-            <h2>Jeden Spieler nachschlagen</h2>
-            <p>Was verkauft jemand gerade im /ah? Welche Orders hat er offen? Mit Abo siehst du sogar Endertruhe und Inventar.</p>
-            <form class="k-suche" action="/spieler" method="get" data-spieler-suche>
-              <input name="n" maxlength="17" spellcheck="false" autocomplete="off" placeholder="Minecraft-Name" aria-label="Minecraft-Name">
-              <button class="knopf">Ansehen</button>
-            </form>
-          </div>
-          <div class="k-bild k-inhalt"><p class="k-inhalt-titel">Größte Verkäufer im AH</p><ol class="k-top" id="k-top"><li class="k-lade"></li><li class="k-lade"></li><li class="k-lade"></li></ol></div>
-        </article>
-
-        <article class="k-folie k-wiki" aria-roledescription="Folie">
-          <div class="k-text">
-            <h2>Das CoreMarket Wiki</h2>
-            <p>Verifizieren, Ticket öffnen, Preisliste lesen, Scammer erkennen – alles Schritt für Schritt erklärt.</p>
-            <div class="aktionen"><a class="knopf" href="/wiki">Zum Wiki</a></div>
-          </div>
-          <div class="k-bild k-inhalt"><p class="k-inhalt-titel">Beliebte Artikel</p><ul class="k-wiki-liste" id="k-wiki-liste"></ul></div>
-        </article>
-
-        <article class="k-folie k-markt" aria-roledescription="Folie">
-          <div class="k-text">
-            <h2>Was ist dein Item wert?</h2>
-            <p>Billigster Preis im Auktionshaus, beste Order und Preistrend – unser Bot scannt rund um die Uhr.</p>
-            <div class="aktionen"><a class="knopf" href="/auction-orders">Preise checken</a></div>
-          </div>
-          <div class="k-bild k-inhalt"><p class="k-inhalt-titel">Am meisten gehandelt</p><ul class="k-markt-liste" id="k-markt-liste"><li class="k-lade"></li><li class="k-lade"></li><li class="k-lade"></li></ul></div>
-        </article>
-
-        <article class="k-folie k-sicher" aria-roledescription="Folie">
-          <div class="k-text">
-            <h2>Achtung vor Scammern</h2>
-            <p>Wir handeln nur über Tickets in unserem Discord. Prüf jeden Namen, bevor du etwas übergibst.</p>
-            <div class="aktionen"><a class="knopf" href="/clan">Namen prüfen</a><a class="knopf zweit" href="/wiki/scammer-erkennen">Woran erkenne ich Scammer?</a></div>
-          </div>
-          <div class="k-bild k-inhalt"><p class="k-inhalt-titel">Gehört er zu uns?</p><form class="k-check" id="k-check" autocomplete="off"><input maxlength="17" spellcheck="false" placeholder="Name aus dem Spiel" aria-label="Name prüfen"><p class="k-check-ergebnis" id="k-check-ergebnis" aria-live="polite">Tipp einen Namen ein, wir prüfen ihn sofort gegen unsere Mitgliederliste.</p></form></div>
-        </article>
-
-        <article class="k-folie k-clan" aria-roledescription="Folie">
-          <div class="k-text">
-            <h2>Werde Teil von CoreMarket</h2>
-            <p>Im Discord im Kanal Clan-Bewerben auf „Bewerben“ drücken – das Team meldet sich bei dir.</p>
-            <div class="aktionen"><a class="knopf discord-link" href="{{DISCORD}}" target="_blank" rel="noopener">Jetzt bewerben</a><a class="knopf zweit" href="/clan">Mitglieder ansehen</a></div>
-          </div>
-          <div class="k-bild k-inhalt"><p class="k-inhalt-titel" id="k-clan-titel">Unsere Händler</p><div class="k-koepfe" id="k-koepfe"></div></div>
-        </article>
+<div class="start" id="start">
+  <section class="held">
+    <div class="breite held-raster">
+      <div class="held-text">
+        <h1>Spawner kaufen und verkaufen auf HugoSMP.</h1>
+        <p class="einleitung" id="ueber">CoreMarket kauft und verkauft Spawner zu festen Preisen. Du öffnest ein Ticket in unserem Discord, ein Händler aus CM0 oder CM1 trifft dich im Spiel, und der Preis steht vorher schriftlich fest.</p>
+        <div class="aktionen">
+          <a class="knopf gross discord-link" href="{{DISCORD}}" target="_blank" rel="noopener">Ticket im Discord öffnen</a>
+          <a class="knopf gross zweit" href="/preise#rechner">Preis ausrechnen</a>
+        </div>
+        <p class="held-fuss">Neu hier? In <a href="/ablauf">vier Schritten</a> erklärt, wie ein Handel abläuft.</p>
       </div>
-      <button class="k-pfeil k-zurueck" type="button" aria-label="Vorherige Folie"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
-      <button class="k-pfeil k-vor" type="button" aria-label="Nächste Folie"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
-      <div class="k-punkte" id="k-punkte" role="tablist" aria-label="Folie wählen"></div>
-    </div>
 
-    <div class="kacheln" id="kacheln">
-      <div class="kachel"><p class="kachel-titel">Spieler online</p><p class="kachel-zahl" id="z-online">–</p><p class="kachel-info">auf HugoSMP</p></div>
-      <div class="kachel"><p class="kachel-titel">Abschlüsse</p><p class="kachel-zahl" id="z-abschluesse">–</p><p class="kachel-info">Handel über CoreMarket</p></div>
-      <div class="kachel"><p class="kachel-titel">Spawner gehandelt</p><p class="kachel-zahl" id="z-spawner">–</p><p class="kachel-info" id="z-spawner-info">seit Start</p></div>
+      <div class="tafel" aria-labelledby="t-tafel">
+        <div class="tafel-kopf">
+          <h2 id="t-tafel">Spawner-Preise</h2>
+          <a href="/preise">Alle Preise</a>
+        </div>
+        <div class="tafel-spalten" aria-hidden="true"><span>Spawner</span><span>Du zahlst</span><span>Du bekommst</span></div>
+        <ol class="tafel-liste" id="preistafel">
+          <li class="tafel-lade"></li><li class="tafel-lade"></li><li class="tafel-lade"></li><li class="tafel-lade"></li><li class="tafel-lade"></li>
+        </ol>
+        <p class="tafel-fuss">Preise pro Spawner. „Du zahlst“ gilt, wenn du bei uns kaufst, „Du bekommst“, wenn du an uns verkaufst.</p>
+      </div>
     </div>
   </section>
 
-  <section class="dash-paar">
-    <div class="paneel">
-      <div class="paneel-kopf"><h2>Wir verkaufen</h2><a class="paneel-mehr" href="/preise">Alle anzeigen</a></div>
-      <p class="paneel-info">Du kaufst bei uns – Preis pro Spawner.</p>
-      <ul class="zeilen" id="liste-verkauf"><li class="zeile lade"></li><li class="zeile lade"></li><li class="zeile lade"></li></ul>
-    </div>
-    <div class="paneel">
-      <div class="paneel-kopf"><h2>Wir kaufen</h2><a class="paneel-mehr" href="/preise">Alle anzeigen</a></div>
-      <p class="paneel-info">Du verkaufst an uns – so viel bekommst du pro Spawner.</p>
-      <ul class="zeilen" id="liste-ankauf"><li class="zeile lade"></li><li class="zeile lade"></li><li class="zeile lade"></li></ul>
-    </div>
-  </section>
+  <div class="breite">
+    <section class="ticker" id="ticker" aria-label="Was gerade passiert" hidden>
+      <a class="ticker-label" href="/live">Live</a>
+      <div class="ticker-fenster"><div class="ticker-spur" id="ticker-spur"></div></div>
+    </section>
 
-  <section class="dash-paar">
-    <div class="paneel" id="paneel-markt" data-bilder="{{BILDER}}">
-      <div class="paneel-kopf"><h2>Auktionshaus &amp; Orders</h2><span class="live-chip demo-chip" id="markt-chip" hidden>Demo-Daten</span><a class="paneel-mehr" href="/auction-orders">Alle Items</a></div>
-      <p class="paneel-info" id="markt-info">Was gerade am meisten gehandelt wird – billigster Preis im AH und beste Order.</p>
-      <ul class="zeilen" id="liste-markt"><li class="zeile lade"></li><li class="zeile lade"></li><li class="zeile lade"></li></ul>
-    </div>
-    <div class="paneel">
-      <div class="paneel-kopf"><h2>Neueste Bewertungen</h2><a class="paneel-mehr" href="/bewertungen">Alle anzeigen</a></div>
-      <p class="paneel-info" id="vouch-schnitt-kurz">Was Kunden nach ihrem Handel sagen.</p>
-      <ul class="zeilen" id="liste-vouches"><li class="zeile lade"></li><li class="zeile lade"></li><li class="zeile lade"></li></ul>
-      <div class="haendler-leiste" id="haendler-leiste" hidden></div>
-    </div>
-  </section>
+    <section class="block merk-block" id="merk-block" hidden>
+      <div class="block-kopf"><h2>Deine Merkliste</h2><a href="/merkliste">Alle ansehen</a></div>
+      <div class="chips" id="merk-chips"></div>
+    </section>
+
+    <section class="block" aria-labelledby="t-ablauf">
+      <div class="block-kopf"><h2 id="t-ablauf">So läuft ein Handel</h2><a href="/ablauf">Genau erklärt</a></div>
+      <ol class="schrittfolge">
+        <li><h3>Discord beitreten</h3><p>Alles läuft über unseren Discord. Dort stehen die Preise immer aktuell.</p></li>
+        <li><h3>Minecraft verbinden</h3><p>Mit <code>/verifizieren</code> verbindest du deinen Account, eine kurze <code>/msg</code> an unseren Bot reicht.</p></li>
+        <li><h3>Ticket öffnen</h3><p>Spawner und Menge wählen, der Preis wird automatisch ausgerechnet.</p></li>
+        <li><h3>Übergabe im Spiel</h3><p>Ein Händler aus CM0 oder CM1 trifft dich auf HugoSMP. Danach kannst du ihn bewerten.</p></li>
+      </ol>
+    </section>
+
+    <section class="block-paar">
+      <div class="block" id="paneel-markt" data-bilder="{{BILDER}}">
+        <div class="block-kopf"><h2>Auktionshaus und Orders</h2><a href="/auction-orders">Alle Items</a></div>
+        <p class="block-info" id="markt-info">Was gerade am meisten gehandelt wird, mit dem billigsten Preis im AH und der besten Order. <span class="demo-chip" id="markt-chip" hidden>Das sind Beispieldaten.</span></p>
+        <ul class="zeilen" id="liste-markt"><li class="zeile lade"></li><li class="zeile lade"></li><li class="zeile lade"></li></ul>
+      </div>
+      <div class="block">
+        <div class="block-kopf"><h2>Spieler nachschlagen</h2><a href="/spieler">Zur Suche</a></div>
+        <p class="block-info">Was jemand gerade im /ah anbietet und welche Orders er offen hat. Mit Abo siehst du auch Endertruhe und Inventar.</p>
+        <form class="feld-reihe" action="/spieler" method="get" data-spieler-suche>
+          <input name="n" maxlength="17" spellcheck="false" autocomplete="off" placeholder="Minecraft-Name" aria-label="Minecraft-Name">
+          <button class="knopf">Ansehen</button>
+        </form>
+        <h3 class="block-unter">Größte Verkäufer im AH</h3>
+        <ol class="top-liste" id="k-top"><li class="k-lade"></li><li class="k-lade"></li><li class="k-lade"></li></ol>
+      </div>
+    </section>
+
+    <section class="block-paar">
+      <div class="block">
+        <div class="block-kopf"><h2>Neueste Bewertungen</h2><a href="/bewertungen">Alle ansehen</a></div>
+        <p class="block-info" id="vouch-schnitt-kurz">Was Kunden nach ihrem Handel sagen.</p>
+        <ul class="zeilen" id="liste-vouches"><li class="zeile lade"></li><li class="zeile lade"></li><li class="zeile lade"></li></ul>
+        <div class="haendler-leiste" id="haendler-leiste" hidden></div>
+      </div>
+      <div class="block">
+        <div class="block-kopf"><h2>Gehört er zu uns?</h2><a href="/wiki/scammer-erkennen">Scammer erkennen</a></div>
+        <p class="block-info">Wir handeln nur über Tickets in unserem Discord. Prüf jeden Namen, bevor du im Spiel etwas übergibst.</p>
+        <form class="k-check" id="k-check" autocomplete="off">
+          <input maxlength="17" spellcheck="false" placeholder="Name aus dem Spiel" aria-label="Name prüfen">
+          <p class="k-check-ergebnis" id="k-check-ergebnis" aria-live="polite">Tipp einen Namen ein, wir prüfen ihn sofort gegen unsere Mitgliederliste.</p>
+        </form>
+        <h3 class="block-unter" id="k-clan-titel">Unsere Händler</h3>
+        <div class="koepfe" id="k-koepfe"></div>
+      </div>
+    </section>
+
+    <section class="block" aria-labelledby="t-wiki">
+      <div class="block-kopf"><h2 id="t-wiki">Beliebt im Wiki</h2><a href="/wiki">Zum Wiki</a></div>
+      <ul class="wiki-kurz" id="k-wiki-liste"></ul>
+    </section>
+  </div>
 </div>

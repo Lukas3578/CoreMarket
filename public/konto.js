@@ -146,35 +146,57 @@
     });
     $('#k-ziel').addEventListener('input', e => e.target.setCustomValidity(''));
     // von der Spieler-Seite: /abo?ziel=Name&art=ec
-    const vor = new URLSearchParams(location.search);
-    if (MC.test(vor.get('ziel') || '')) $('#k-ziel').value = vor.get('ziel');
-    if (vor.get('art') === 'ec' || vor.get('art') === 'inv') { const r = $(`input[name="art"][value="${vor.get('art')}"]`); if (r) { r.checked = true; r.dispatchEvent(new Event('change')); } }
+    const url = new URLSearchParams(location.search);
+    if (MC.test(url.get('ziel') || '')) $('#k-ziel').value = url.get('ziel');
+    if (url.get('art') === 'ec' || url.get('art') === 'inv') { const r = $(`input[name="art"][value="${url.get('art')}"]`); if (r) { r.checked = true; r.dispatchEvent(new Event('change')); } }
 
+    /* Endertruhe oder Inventar: Fenster wie im Spiel, daneben der Tooltip, darunter was drin ist */
+    const tooltip = s => {
+      const zeilen = [`<div class="tt-name">${mcText(s.nameF?.length ? s.nameF : [{ t: s.name, c: s.ench?.length ? 'aqua' : 'white' }])}</div>`];
+      for (const e of s.ench || []) zeilen.push(`<div style="color:${e.n.endsWith('_curse') ? '#FF5555' : '#AAAAAA'}">${esc(verz(e))}</div>`);
+      for (const l of s.loreF?.length ? s.loreF : (s.lore || []).map(t => [{ t, c: 'dark_purple', i: true }])) zeilen.push(`<div>${mcText(l) || '&nbsp;'}</div>`);
+      if (s.dura?.max) zeilen.push(`<div class="tt-luecke"></div><div style="color:${s.dura.rest / s.dura.max < 0.15 ? '#FF5555' : '#FFFFFF'}">Haltbarkeit: ${s.dura.rest} / ${s.dura.max}</div>`);
+      zeilen.push(`<div style="color:#555555">minecraft:${esc(s.id)}${s.menge > 1 ? ` (${s.menge} Stück)` : ''}</div>`);
+      return zeilen.join('');
+    };
+    function inhaltHtml(r) {
+      const gruppen = new Map();
+      for (const s of r.slots) {
+        const name = nurText(s.nameF) || s.name, k = `${s.id}|${name}`;
+        const g = gruppen.get(k) || { s, name, menge: 0, felder: 0 };
+        g.menge += s.menge || 1; g.felder++; gruppen.set(k, g);
+      }
+      const liste = [...gruppen.values()].sort((a, b) => b.menge - a.menge || a.name.localeCompare(b.name, 'de'));
+      const verz = r.slots.filter(s => s.ench?.length).length;
+      const kaputt = r.slots.filter(s => s.dura?.max && s.dura.rest / s.dura.max < 0.15);
+      const satz = [`${r.slots.length} von ${r.groesse || r.slots.length} Feldern belegt`, verz ? `${verz} ${verz === 1 ? 'Item ist' : 'Items sind'} verzaubert` : '', kaputt.length ? `${kaputt.length} ${kaputt.length === 1 ? 'Item ist' : 'Items sind'} fast kaputt` : ''].filter(Boolean);
+      return `<div class="inhalt"><h3>Was drin ist</h3><p class="hinweis">${satz.join(', ')}.</p>
+        <ul class="inhalt-liste">${liste.map(g => `<li>${icon(g.s)}<span class="inhalt-name"><span>${esc(g.name)}</span>${g.s.ench?.length ? '<small>verzaubert</small>' : ''}${g.s.dura?.max && g.s.dura.rest / g.s.dura.max < 0.15 ? '<small class="warn">fast kaputt</small>' : ''}</span><span class="inhalt-zahl">${g.menge}</span></li>`).join('')}</ul></div>`;
+    }
     function fensterHtml(r) {
       const n = Math.max(9, Math.ceil((r.groesse || 27) / 9) * 9), bySlot = new Map(r.slots.map(s => [s.slot, s]));
+      const erstes = r.slots.length ? Math.min(...r.slots.map(s => s.slot)) : -1;
       const zellen = Array.from({ length: n }, (_, i) => {
         const s = bySlot.get(i);
         if (!s) return '<li class="slot"></li>';
         const d = s.dura && s.dura.max ? s.dura.rest / s.dura.max : null;
-        return `<li class="slot voll"><button type="button" data-slot="${i}" aria-label="${esc(s.menge > 1 ? `${s.menge}× ` : '')}${esc(nurText(s.nameF) || s.name)}">${icon(s)}${s.menge > 1 ? `<span class="anzahl">${s.menge}</span>` : ''}${d !== null && d < 1 ? `<span class="haltbar"><i style="width:${Math.round(d * 100)}%;background:hsl(${Math.round(d * 120)} 80% 50%)"></i></span>` : ''}</button></li>`;
+        return `<li class="slot voll${i === erstes ? ' an' : ''}"><button type="button" data-slot="${i}" aria-label="${esc(s.menge > 1 ? `${s.menge}× ` : '')}${esc(nurText(s.nameF) || s.name)}">${icon(s)}${s.menge > 1 ? `<span class="anzahl">${s.menge}</span>` : ''}${d !== null && d < 1 ? `<span class="haltbar"><i style="width:${Math.round(d * 100)}%;background:hsl(${Math.round(d * 120)} 80% 50%)"></i></span>` : ''}</button></li>`;
       }).join('');
-      const gesamt = r.slots.length;
-      return `<div class="fenster-kopf"><h3>${esc(ART[r.art])} von ${esc(r.name)}</h3><p class="hinweis">${gesamt} Item${gesamt === 1 ? '' : 's'}, gelesen um ${esc(uhr(r.at))}${r.cache ? ' (eben schon abgefragt)' : ''}. Tipp auf ein Item für Details.</p></div>
-        <ol class="mc-fenster">${zellen}</ol><div class="item-info" id="item-info" hidden></div>`;
+      return `<div class="fenster-kopf"><h3>${esc(ART[r.art])} von ${esc(r.name)}</h3><p class="hinweis">Gelesen um ${esc(uhr(r.at))}${r.cache ? ', eben schon einmal abgefragt' : ''}.</p></div>
+        <div class="mc-ansicht"><div class="mcgui"><p class="mcgui-titel">${esc(ART[r.art])}</p><ol class="mcgui-raster">${zellen}</ol></div>
+        <div class="mcgui-info"><div class="mc-tooltip" id="item-info">${erstes >= 0 ? tooltip(bySlot.get(erstes)) : '<div style="color:#AAAAAA">Leer.</div>'}</div><p class="mcgui-tipp">Fahr über ein Item oder tipp es an.</p></div></div>
+        ${r.slots.length ? inhaltHtml(r) : ''}`;
     }
     function fensterKlicks(erg, r) {
-      const bySlot = new Map(r.slots.map(s => [s.slot, s]));
-      erg.querySelectorAll('[data-slot]').forEach(b => b.addEventListener('click', () => {
-        erg.querySelectorAll('.slot.an').forEach(x => x.classList.remove('an')); b.parentElement.classList.add('an');
-        const s = bySlot.get(+b.dataset.slot), box = $('#item-info'); box.hidden = false;
-        // Aufbau wie der Tooltip im Spiel (mit F3+H): Name, Verzauberungen, Lore, Haltbarkeit, Item-ID
-        const zeilen = [`<div class="tt-name">${mcText(s.nameF?.length ? s.nameF : [{ t: s.name, c: 'white' }])}</div>`];
-        for (const e of s.ench || []) zeilen.push(`<div style="color:${e.n.endsWith('_curse') ? '#FF5555' : '#AAAAAA'}">${esc(verz(e))}</div>`);
-        for (const l of s.loreF?.length ? s.loreF : (s.lore || []).map(t => [{ t, c: 'dark_purple', i: true }])) zeilen.push(`<div>${mcText(l) || '&nbsp;'}</div>`);
-        if (s.dura?.max) zeilen.push(`<div style="color:#FFFFFF">Haltbarkeit: ${s.dura.rest} / ${s.dura.max}</div>`);
-        zeilen.push(`<div style="color:#555555">minecraft:${esc(s.id)}${s.menge > 1 ? ` (${s.menge} Stück)` : ''}</div>`);
-        box.innerHTML = `<div class="mc-tooltip">${zeilen.join('')}</div>`;
-      }));
+      const bySlot = new Map(r.slots.map(s => [s.slot, s])), box = $('#item-info');
+      let wahl = r.slots.length ? Math.min(...r.slots.map(s => s.slot)) : -1;
+      const zeigen = i => { const s = bySlot.get(i); if (s) box.innerHTML = tooltip(s); };
+      erg.querySelectorAll('[data-slot]').forEach(b => {
+        b.addEventListener('mouseenter', () => zeigen(+b.dataset.slot));
+        b.addEventListener('focus', () => zeigen(+b.dataset.slot));
+        b.addEventListener('click', () => { wahl = +b.dataset.slot; erg.querySelectorAll('.slot.an').forEach(x => x.classList.remove('an')); b.parentElement.classList.add('an'); zeigen(wahl); });
+      });
+      erg.querySelector('.mcgui-raster')?.addEventListener('mouseleave', () => zeigen(wahl));
     }
     function verlaufZeigen() {
       const v = ICH?.verlauf || [], ziel = $('#k-verlauf');

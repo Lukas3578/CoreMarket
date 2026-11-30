@@ -1797,3 +1797,155 @@ a.zeile:hover .z-preis { transform: none !important; }
 .spi-3d.tex .spi-gitter { display: none; }
 .spi-3d .sp-svg { image-rendering: auto; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, .45)); }
 .spi-3d .spi-bild { image-rendering: pixelated; }
+
+/* ==========================================================
+   Design 3: ruhiger Rahmen, die Spielfenster sind der Hingucker
+   ========================================================== */
+:root {
+  --obsidian: #17131f;
+  --obsidian-2: #1d1827;
+  --obsidian-3: #2a2437;
+  --obsidian-4: #3b3450;
+  --flaeche: #201b2a;
+  --rand: #332d45;
+  --papier: #ece8f2;
+  --papier-2: #a39db4;
+  --gold: #f2b23b;
+  --gruen: #5fd68a;
+  --zahl: var(--text);
+  --gui: #c6c6c6;
+  --gui-slot: #8b8b8b;
+  --gui-dunkel: #373737;
+  --mc: 'Pixelify Sans', var(--text);
+}
+body { background: var(--obsidian); }
+.leiste-oben { background: rgba(23, 19, 31, .94); }
+
+/* Keine Einblend-Animationen beim Laden, keine pulsierenden oder schwebenden Elemente */
+.auftritt { animation: none !important; opacity: 1 !important; transform: none !important; }
+.live-puls::after { display: none; }
+.profil-figur img { animation: none; }
+
+/* Flächen statt Kästen: Bereiche heben sich durch den Hintergrund ab, nicht durch Rahmen */
+.paneel { border-color: transparent; border-radius: 14px; }
+.paneel:hover { border-color: transparent; }
+
+/* Zahlen gut lesbar statt Pixelschrift */
+.nr, .profil-zahlen dd { font-family: var(--text); font-variant-numeric: tabular-nums; }
+
+/* Spieler-Kopf: Clan als normale Zeile unter dem Namen, Kennzahlen ohne Kästchen */
+.profil-info { display: flex; flex-direction: column; }
+.profil-info h1 { order: 1; }
+.profil-clan { order: 2; margin: 0 0 10px; font: 500 15px/1.4 var(--text); text-transform: none; letter-spacing: 0; color: var(--papier-2); }
+.profil-text { order: 3; }
+.profil-aktionen { order: 4; }
+.profil-uuid { order: 5; color: #6f6984; }
+.profil-zahlen { gap: 18px 28px; }
+.profil-zahlen div { padding: 0; background: none; border: 0; border-radius: 0; }
+.profil-zahlen dt { font-size: 13px; }
+.profil-zahlen dd { margin-top: 4px; font-weight: 700; font-size: 24px; line-height: 1.1; letter-spacing: -.01em; }
+
+/* Reiter: Unterstrich statt Kasten */
+.tabs { background: none; border: 0; border-bottom: 1px solid var(--rand); border-radius: 0; padding: 0; gap: 2px; margin-bottom: 18px; }
+.tabs button { height: 44px; border-radius: 0; background: none !important; box-shadow: none; position: relative; padding: 0 14px; }
+.tabs button[aria-selected="true"] { box-shadow: none; color: var(--papier); }
+.tabs button[aria-selected="true"]::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; background: var(--gold); border-radius: 2px; }
+.tabs button .tab-zahl { font-variant-numeric: tabular-nums; }
+
+/* „Demo-Daten“ als normaler Hinweis, nicht als Pille neben der Überschrift */
+.demo-chip { background: none !important; border: 0 !important; padding: 0 !important; font: 500 13px/1.4 var(--text) !important; color: var(--lava) !important; }
+
+/* ---------- AH eines Spielers ---------- */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.ah-werkzeug { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; margin: 4px 0 14px; }
+.ah-suche { flex: 1 1 260px; max-width: 380px; }
+.ah-suche input, .ah-sort select {
+  width: 100%; height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--rand);
+  background: var(--obsidian-2); color: var(--papier); font: 500 15px var(--text);
+}
+.ah-suche input:focus-visible, .ah-sort select:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; border-color: transparent; }
+.ah-sort { display: flex; align-items: center; gap: 10px; margin-left: auto; color: var(--papier-2); font-size: 14px; }
+.ah-sort select { width: auto; padding-right: 30px; cursor: pointer; }
+
+.ah-tabelle { list-style: none; margin: 0; padding: 0; }
+.ah-kopfzeile, .ah-zeile { display: grid; grid-template-columns: 44px minmax(0, 1fr) 120px 120px 110px; gap: 16px; align-items: center; }
+.ah-kopfzeile { padding: 0 12px 8px; font-size: 13px; color: var(--papier-2); border-bottom: 1px solid var(--rand); }
+.ah-kopfzeile span:nth-child(3), .ah-kopfzeile span:nth-child(4) { text-align: right; }
+.ah-zeile { padding: 10px 12px; color: inherit; text-decoration: none; border-bottom: 1px solid var(--rand); }
+.ah-tabelle > li:last-child .ah-zeile { border-bottom: 0; }
+.ah-zeile:hover { background: var(--obsidian-3); }
+.ah-zeile:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; border-radius: 8px; }
+.ah-icon { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 8px; background: var(--gui-slot); box-shadow: inset 2px 2px 0 var(--gui-dunkel), inset -2px -2px 0 #fff; }
+.ah-icon > * { width: 30px !important; height: 30px !important; }
+.ah-icon img { image-rendering: pixelated; }
+.ah-name { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ah-name b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ah-name small { color: var(--papier-2); font-size: 13.5px; }
+.ah-zahl { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ah-ges { color: var(--gold); font-size: 17px; }
+.ah-zeit { color: var(--papier-2); font-size: 13.5px; }
+.ah-leer { padding: 18px 12px; color: var(--papier-2); }
+.ah-lade { height: 64px; border-bottom: 1px solid var(--rand); background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .03), transparent); }
+
+/* ---------- Spielfenster (AH, Endertruhe, Inventar) wie in Minecraft ---------- */
+.ah-spiel, .mc-ansicht { display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 1fr); gap: 22px; align-items: start; }
+.mcgui {
+  padding: 8px 10px 12px; background: var(--gui); border-radius: 4px;
+  box-shadow: inset 3px 3px 0 #fff, inset -3px -3px 0 #555, 0 0 0 2px #000, 0 14px 30px rgba(0, 0, 0, .45);
+}
+.mcgui-titel { margin: 2px 2px 8px; font: 500 17px/1.2 var(--mc); color: #3f3f3f; }
+.mcgui-raster { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 0; background: none; border: 0; box-shadow: none; }
+.mcgui-raster .slot { aspect-ratio: 1; background: var(--gui-slot); box-shadow: inset 2px 2px 0 var(--gui-dunkel), inset -2px -2px 0 #fff; margin: 1px; position: relative; }
+.mcgui-raster .slot button { position: absolute; inset: 0; width: 100%; height: 100%; display: grid; place-items: center; background: none; border: 0; padding: 0; cursor: pointer; }
+.mcgui-raster .slot button:hover, .mcgui-raster .slot.an button { background: rgba(255, 255, 255, .4); }
+.mcgui-raster .slot button:focus-visible { outline: 3px solid var(--gold); outline-offset: -3px; }
+.mcgui-raster .mc-icon { width: 72%; height: 72%; }
+.mcgui-raster .mc-icon img, .mcgui-raster .mc-icon svg { width: 100%; height: 100%; image-rendering: pixelated; }
+.mcgui-raster .anzahl { right: 3px; bottom: 1px; font: 700 clamp(11px, 1.6vw, 16px)/1 var(--mc); }
+.mcgui-seiten { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; font: 500 15px var(--mc); color: #3f3f3f; }
+.mcgui-seiten:empty { display: none; }
+.mcgui-knopf {
+  min-width: 110px; height: 34px; padding: 0 12px; font: 500 15px var(--mc); color: #fff; text-shadow: 2px 2px 0 #3f3f3f; cursor: pointer;
+  background: #6f6f6f; border: 2px solid #000; box-shadow: inset 2px 2px 0 #aaa, inset -2px -2px 0 #444;
+}
+.mcgui-knopf:hover:not(:disabled) { background: #7d86b8; }
+.mcgui-knopf:disabled { color: #a0a0a0; text-shadow: none; background: #2c2c2c; box-shadow: none; cursor: default; }
+.mcgui-knopf:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+.mcgui-info { position: sticky; top: calc(var(--oben-h) + 16px); min-width: 0; }
+.mcgui-info .mc-tooltip { display: block; width: 100%; max-width: 380px; min-height: 120px; padding: 10px 12px; font: 400 17px/1.45 var(--mc); }
+.mcgui-tipp { margin: 10px 2px 0; font-size: 13.5px; color: var(--papier-2); }
+.mc-tooltip .tt-name { font-size: 18px; color: #fff; margin-bottom: 2px; }
+.mc-tooltip .tt-luecke { height: 8px; }
+
+/* Abo: Inhaltsliste unter dem Fenster */
+.mc-ansicht { margin-top: 12px; }
+.inhalt { margin-top: 26px; }
+.inhalt h3 { margin: 0 0 4px; font-size: 18px; }
+.inhalt-liste { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0 24px; }
+.inhalt-liste li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--rand); }
+.inhalt-liste .mc-icon { width: 32px; height: 32px; }
+.inhalt-liste .mc-icon img { width: 100%; height: 100%; image-rendering: pixelated; }
+.inhalt-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inhalt-name small { margin-left: 8px; font-size: 12.5px; color: #b9a6ff; }
+.inhalt-name small.warn { color: var(--rot); }
+.inhalt-zahl { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 900px) {
+  .ah-spiel, .mc-ansicht { grid-template-columns: minmax(0, 1fr); }
+  .mcgui-info { position: static; }
+  .mcgui-info .mc-tooltip { max-width: none; min-height: 0; }
+}
+@media (max-width: 640px) {
+  .ah-kopfzeile { display: none; }
+  .ah-zeile { grid-template-columns: 44px minmax(0, 1fr) auto; grid-template-areas: "i n g" "i s z"; row-gap: 2px; }
+  .ah-icon { grid-area: i; } .ah-name { grid-area: n; } .ah-ges { grid-area: g; }
+  .ah-stk { grid-area: s; font-weight: 500; font-size: 13.5px; color: var(--papier-2); text-align: left; }
+  .ah-stk::after { content: ' pro Stück'; }
+  .ah-zeit { grid-area: z; text-align: right; }
+  .ah-sort { margin-left: 0; }
+  .mcgui { padding: 6px 6px 8px; }
+  .mcgui-titel { font-size: 15px; }
+}
+.inhalt-name { display: flex; flex-direction: column; white-space: normal; }
+.inhalt-name > :first-child, .inhalt-name { overflow-wrap: anywhere; }
+.inhalt-name small { margin: 1px 0 0; }

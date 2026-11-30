@@ -337,6 +337,7 @@
 
   /* ---------- kleine Helfer ---------- */
   const vor = t => {
+    if (!Number.isFinite(+t) || !t) return "";
     const s = Math.max(0, Math.round((Date.now() - t) / 1000));
     if (s < 60) return 'gerade eben';
     if (s < 3600) return `vor ${Math.round(s / 60)} Min.`;
@@ -805,8 +806,8 @@
         <span class="z-text"><b>${x.menge > 1 ? `${tausend(x.menge)}× ` : ''}${esc(x.item)}</b><small>${x.stapel > 1 ? `${x.stapel} Angebote, ` : ''}${marktPreis(x.proStueck)} pro Stück, gesehen ${vor(x.at)}</small></span>
         <span class="z-preis gruen-text">${marktPreis(x.proStueck * x.menge)}<small>zusammen</small></span></a></li>`;
       const noch = !i.runden;
-      $('#profil-ah').innerHTML = d.ah.map(zeile).join('') || `<li class="zeile-leer">${noch ? `Der Bot baut die Liste gerade auf (${tausend(i.gescannt || 0)} von ${tausend(i.items || 0)} Items) – schau in ein paar Minuten nochmal.` : `Im Moment sieht unser Bot keine Angebote von ${esc(d.name)} im Auktionshaus.`}</li>`;
-      ahFenster(d);
+      AH_LEER = `${noch ? `Der Bot baut die Liste gerade auf (${tausend(i.gescannt || 0)} von ${tausend(i.items || 0)} Items) – schau in ein paar Minuten nochmal.` : `Im Moment sieht unser Bot keine Angebote von ${esc(d.name)} im Auktionshaus.`}`;
+      AH_DATEN = d; ahZeichnen();
       $('#profil-orders').innerHTML = d.orders.map(zeile).join('') || `<li class="zeile-leer">Keine Orders von ${esc(d.name)} gefunden.</li>`;
       if (DATEN) profilZeigen(DATEN);
     } catch (e) {
@@ -1105,33 +1106,72 @@
   $$('[data-ansicht]').forEach(b => b.addEventListener('click', () => ansichtSetzen(b.dataset.ansicht)));
   if ($('#ah-spiel')) ansichtSetzen(ahAnsicht);
   const kurzZahl = n => n >= 10000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n / 1000).toFixed(1).replace('.', ',')}k` : String(n);
-  function ahFenster(d) {
-    const ziel = $('#ah-fenster'); if (!ziel) return;
-    const l = d.ah;
-    const n = Math.max(27, Math.ceil(l.length / 9) * 9);
-    ziel.innerHTML = Array.from({ length: n }, (_, k) => {
-      const x = l[k];
-      if (!x) return '<li class="slot"></li>';
-      return `<li class="slot voll"><button type="button" data-ah="${k}" aria-label="${esc(`${x.menge}× ${x.item} für ${marktPreis(x.proStueck * x.menge)}`)}"><span class="mc-icon">${itemBild(x.id)}</span>${x.menge > 1 ? `<span class="anzahl">${kurzZahl(x.menge)}</span>` : ''}</button></li>`;
-    }).join('');
-    const tip = $('#ah-tip');
-    const zeigen = (b, fest) => {
-      const x = l[+b.dataset.ah]; if (!x) return;
-      tip.innerHTML = `<div class="tt-name" style="color:#FFFF55">${esc(x.item)}</div><div style="color:#AAAAAA">${tausend(x.menge)} Stück${x.stapel > 1 ? ` in ${x.stapel} Angeboten` : ''}</div><div style="color:#55FF55">Preis: ${marktPreis(x.proStueck * x.menge)}</div><div style="color:#AAAAAA">${marktPreis(x.proStueck)} pro Stück</div><div style="color:#555555">gesehen ${esc(vor(x.at))}</div>`;
-      tip.hidden = false;
-      const r = b.getBoundingClientRect(), box = $('#ah-spiel').getBoundingClientRect();
-      tip.style.left = `${Math.min(r.right - box.left + 8, box.width - tip.offsetWidth)}px`;
-      tip.style.top = `${r.top - box.top}px`;
-      ziel.querySelectorAll('.slot.an').forEach(s => s.classList.remove('an'));
-      if (fest) b.parentElement.classList.add('an');
-    };
-    ziel.querySelectorAll('[data-ah]').forEach(b => {
-      b.addEventListener('mouseenter', () => zeigen(b));
-      b.addEventListener('focus', () => zeigen(b));
-      b.addEventListener('click', () => zeigen(b, true));
-    });
-    ziel.addEventListener('mouseleave', () => { if (!ziel.querySelector('.slot.an')) tip.hidden = true; });
+  /* ---------- AH eines Spielers: Liste mit festen Spalten oder Truhenfenster wie im Spiel.
+   * Suche und Sortierung gelten für beide Ansichten. */
+  let AH_DATEN = null, AH_LEER = '', AH_Q = '', AH_SEITE = 0, AH_WAHL = 0, AH_SORT = 'gesamt';
+  try { AH_SORT = localStorage.getItem('cm-ah-sort') || 'gesamt'; } catch { /* egal */ }
+  const AH_SORTE = {
+    gesamt: (a, b) => b.proStueck * b.menge - a.proStueck * a.menge,
+    stueck: (a, b) => b.proStueck - a.proStueck,
+    neu: (a, b) => (b.at || 0) - (a.at || 0),
+    name: (a, b) => String(a.item).localeCompare(String(b.item), 'de'),
+  };
+  function ahListe() {
+    const q = normal(AH_Q);
+    return (AH_DATEN?.ah || []).filter(x => !q || normal(x.item).includes(q) || normal(x.id).includes(q)).sort(AH_SORTE[AH_SORT] || AH_SORTE.gesamt);
   }
+  function ahZeile(x) {
+    return `<li><a class="ah-zeile" href="/auction-orders?item=${encodeURIComponent(x.id)}">
+      <span class="ah-icon">${itemBild(x.id)}</span>
+      <span class="ah-name"><b>${esc(x.item)}</b><small>${tausend(x.menge)} Stück${x.stapel > 1 ? ` in ${x.stapel} Angeboten` : ''}</small></span>
+      <span class="ah-zahl ah-stk" data-titel="pro Stück">${marktPreis(x.proStueck)}</span>
+      <span class="ah-zahl ah-ges" data-titel="zusammen">${marktPreis(x.proStueck * x.menge)}</span>
+      <span class="ah-zeit">${vor(x.at)}</span></a></li>`;
+  }
+  function ahZeichnen() {
+    const d = AH_DATEN; if (!d) return;
+    const l = ahListe(), ziel = $('#profil-ah');
+    if (ziel) ziel.innerHTML = !d.ah.length ? `<li class="ah-leer">${AH_LEER}</li>`
+      : !l.length ? `<li class="ah-leer">Kein Angebot passt zu „${esc(AH_Q)}“.</li>`
+      : `<li class="ah-kopfzeile" aria-hidden="true"><span></span><span>Item</span><span>Pro Stück</span><span>Zusammen</span><span>Gesehen</span></li>${l.map(ahZeile).join('')}`;
+    ahFenster(l);
+  }
+  function ahTooltip(x) {
+    return `<div class="tt-name">${esc(x.item)}</div>
+      <div style="color:#AAAAAA">${tausend(x.menge)} Stück${x.stapel > 1 ? ` in ${x.stapel} Angeboten` : ''}</div>
+      <div class="tt-luecke"></div>
+      <div style="color:#FFAA00">Preis: ${marktPreis(x.proStueck * x.menge)}</div>
+      ${x.menge > 1 ? `<div style="color:#AAAAAA">${marktPreis(x.proStueck)} pro Stück</div>` : ''}
+      <div style="color:#555555">gesehen ${vor(x.at)}</div>`;
+  }
+  function ahFenster(l) {
+    const ziel = $('#ah-fenster'), tip = $('#ah-tip'); if (!ziel || !AH_DATEN) return;
+    const PRO = 54, seiten = Math.max(1, Math.ceil(l.length / PRO));
+    AH_SEITE = Math.min(AH_SEITE, seiten - 1);
+    const teil = l.slice(AH_SEITE * PRO, AH_SEITE * PRO + PRO);
+    if (AH_WAHL >= teil.length) AH_WAHL = 0;
+    text('#ah-gui-titel', `Auktionshaus von ${AH_DATEN.name}`);
+    ziel.innerHTML = Array.from({ length: PRO }, (_, k) => {
+      const x = teil[k];
+      if (!x) return '<li class="slot"></li>';
+      return `<li class="slot voll${k === AH_WAHL ? ' an' : ''}"><button type="button" data-ah="${k}" aria-label="${esc(`${x.menge}× ${x.item} für ${marktPreis(x.proStueck * x.menge)}`)}"><span class="mc-icon">${itemBild(x.id)}</span>${x.menge > 1 ? `<span class="anzahl">${kurzZahl(x.menge)}</span>` : ''}</button></li>`;
+    }).join('');
+    const nav = $('#ah-seiten');
+    if (nav) nav.innerHTML = seiten > 1 ? `<button type="button" class="mcgui-knopf" data-seite="-1" ${AH_SEITE ? '' : 'disabled'}>Vorherige</button><span>Seite ${AH_SEITE + 1} von ${seiten}</span><button type="button" class="mcgui-knopf" data-seite="1" ${AH_SEITE < seiten - 1 ? '' : 'disabled'}>Nächste</button>` : '';
+    nav?.querySelectorAll('[data-seite]').forEach(b => b.addEventListener('click', () => { AH_SEITE += +b.dataset.seite; AH_WAHL = 0; ahFenster(l); }));
+    const zeigen = k => { const x = teil[k]; if (x && tip) tip.innerHTML = ahTooltip(x); };
+    zeigen(AH_WAHL);
+    if (!teil.length && tip) tip.innerHTML = `<div style="color:#AAAAAA">${AH_Q ? `Kein Angebot passt zu „${esc(AH_Q)}“.` : 'Hier ist gerade nichts.'}</div>`;
+    ziel.querySelectorAll('[data-ah]').forEach(b => {
+      b.addEventListener('mouseenter', () => zeigen(+b.dataset.ah));
+      b.addEventListener('focus', () => zeigen(+b.dataset.ah));
+      b.addEventListener('click', () => { AH_WAHL = +b.dataset.ah; ziel.querySelectorAll('.slot.an').forEach(s => s.classList.remove('an')); b.parentElement.classList.add('an'); zeigen(AH_WAHL); });
+    });
+    ziel.addEventListener('mouseleave', () => zeigen(AH_WAHL));
+  }
+  const ahSuche = $('#ah-suche'), ahSort = $('#ah-sort');
+  if (ahSort) { ahSort.value = AH_SORT; ahSort.addEventListener('change', () => { AH_SORT = ahSort.value; AH_SEITE = 0; AH_WAHL = 0; try { localStorage.setItem('cm-ah-sort', AH_SORT); } catch { /* egal */ } ahZeichnen(); }); }
+  ahSuche?.addEventListener('input', () => { AH_Q = ahSuche.value.trim(); AH_SEITE = 0; AH_WAHL = 0; ahZeichnen(); });
 
   /* ---------- Daten anwenden ---------- */
   let erstesMal = true;

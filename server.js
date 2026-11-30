@@ -147,19 +147,27 @@ const ICONS = {
 };
 const icon = name => `<svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 
-// Seitenleiste: Gruppen mit Icons, der aktive Punkt ist markiert
+// Hauptnavigation: eine Reihe Links unter dem Kopf, Merkliste und Abo oben rechts, im Fuß alles nach Themen
+const NAV = [
+  ['/preise', 'Spawner'], ['/preise#rechner', 'Rechner'], ['/auction-orders', 'Auction-Orders'], ['/live', 'Live'],
+  ['/spieler', 'Spieler'], ['/clan', 'Clan'], ['/bewertungen', 'Bewertungen'], ['/ablauf', "So läuft's"], ['/wiki', 'Wiki'], ['/fragen', 'Fragen'],
+];
+const FUSS = [
+  ['Handeln', [['/preise', 'Spawner-Preise'], ['/preise#rechner', 'Rechner'], ['/auction-orders', 'Auction-Orders'], ['/live', 'Live-Feed']]],
+  ['Community', [['/clan', 'Clan'], ['/spieler', 'Spieler nachschlagen'], ['/bewertungen', 'Bewertungen'], ['/abo', 'Abo']]],
+  ['Hilfe', [['/ablauf', "So läuft's"], ['/wiki', 'Wiki'], ['/fragen', 'Häufige Fragen'], ['/wiki/scammer-erkennen', 'Scammer erkennen']]],
+];
 function seitenleiste(s) {
   const aktiv = s.aktiv || s.pfad;
-  const link = (pfad, name, ico, extra = '') => `<a href="${pfad}"${pfad === aktiv ? ` class="aktiv"${pfad === s.pfad ? ' aria-current="page"' : ''}` : ''}${extra} data-tip="${escAttr(name)}">${icon(ico)}<span>${escAttr(name)}</span>${ico === 'merken' ? '<b class="merk-zahl" hidden></b>' : ''}</a>`;
-  const gruppen = ['Handel', 'Community', 'Hilfe'];
-  const teile = gruppen.map(g => {
-    const punkte = SEITEN.filter(x => x.gruppe === g && x.menue !== false).map(x => link(x.pfad, x.name, x.icon));
-    if (g === 'Handel') { const k = SEITEN.filter(x => x.gruppe === g && x.menue !== false).findIndex(x => x.pfad === '/preise'); punkte.splice(k + 1, 0, link('/preise#rechner', 'Rechner', 'rechner')); }
-    return `<div class="leiste-gruppe"><p class="leiste-titel">${g}</p>${punkte.join('')}</div>`;
-  });
-  const unten = SEITEN.filter(x => x.gruppe === 'Unten').map(x => link(x.pfad, x.name, x.icon)).join('')
-    + `<a class="discord-link" href="${escAttr(DISCORD)}" target="_blank" rel="noopener" data-tip="Discord">${icon('discord')}<span>Discord</span></a>`;
-  return teile.join('') + `<div class="leiste-gruppe leiste-unten">${unten}</div>`;
+  return NAV.map(([pfad, name]) => `<a href="${pfad}"${pfad === aktiv ? ` class="aktiv"${pfad === s.pfad ? ' aria-current="page"' : ''}` : ''}>${escAttr(name)}</a>`).join('');
+}
+function kopfLinks(s) {
+  const aktiv = s.aktiv || s.pfad;
+  const a = (pfad, name, ico, extra = '') => `<a class="kopf-knopf${pfad === aktiv ? ' aktiv' : ''}" href="${pfad}" aria-label="${escAttr(name)}" title="${escAttr(name)}"${pfad === s.pfad ? ' aria-current="page"' : ''}>${icon(ico)}${extra}</a>`;
+  return a('/merkliste', 'Merkliste', 'merken', '<b class="merk-zahl" hidden></b>') + a('/abo', 'Abo: Endertruhe und Inventar ansehen', 'abo');
+}
+function fussNav() {
+  return `<nav class="fuss-nav" aria-label="Alle Seiten">${FUSS.map(([t, l]) => `<div><p class="fuss-titel">${t}</p>${l.map(([p, n]) => `<a href="${p}">${escAttr(n)}</a>`).join('')}</div>`).join('')}<div><p class="fuss-titel">Discord</p><a class="discord-link" href="${escAttr(DISCORD)}" target="_blank" rel="noopener">Server beitreten</a><a href="/wiki/ticket-oeffnen">Ticket öffnen</a></div></nav>`;
 }
 function baueSeiten() {
   const v = name => (dateien.get(name)?.etag || '').replace(/"/g, '').slice(0, 8);
@@ -173,6 +181,8 @@ function baueSeiten() {
     const html = layout
       .replace('{{INHALT}}', () => inhalt)
       .replace('{{NAV}}', nav)
+      .replace('{{KOPF_LINKS}}', kopfLinks(s))
+      .replace('{{FUSS_NAV}}', fussNav())
       .replaceAll('{{TITEL}}', escAttr(s.titel))
       .replaceAll('{{BESCHREIBUNG}}', escAttr(s.beschreibung))
       .replaceAll('{{PFAD}}', s.pfad)

@@ -49,7 +49,7 @@
   function tabelleZeigen(P, erstes) {
     const body = $('#preis-tabelle tbody');
     if (!body) return;
-    if (P.aktualisiert) text('#preis-stand', `Zuletzt geändert am ${zeit(P.aktualisiert)}`);
+    if (P.aktualisiert) text('#preis-stand', `Zuletzt geändert am ${zeit(P.aktualisiert.at ?? P.aktualisiert)}`);
     const zelle = (v, ab, st, klasse) => {
       if (leer(v)) return `<td class="${klasse}"><span class="stop" title="Gerade kein Handel">STOP</span></td>`;
       const staffel = ab ? `<span class="staffel">ab ${ab} Stück: ${leer(st) ? 'Basispreis' : preis(st)}</span>` : '';
@@ -400,8 +400,21 @@
     kachelnGezeigt = true;
   }
 
+  /* ---------- Preistafel auf der Startseite: jeder Spawner mit beiden Preisen ---------- */
+  function preistafelZeigen(P) {
+    const ziel = $('#preistafel');
+    if (!ziel) return;
+    const zelle = (wert, klasse, leerText) => leer(wert) ? `<span class="tafel-preis aus">${leerText}</span>` : `<span class="tafel-preis ${klasse}">${preis(wert)}</span>`;
+    const html = P.spawner.map(s => `<li><a class="tafel-zeile" href="/spawner/${slug(s.name)}">
+      <span class="tafel-name"><span class="tafel-icon">${spawnerIcon(s.name)}</span><b>${esc(s.name)}</b></span>
+      ${zelle(s.verkauf, 'du-zahlst', 'kein Verkauf')}${zelle(s.ankauf, 'du-bekommst', 'kein Ankauf')}</a></li>`).join('')
+      || '<li class="tafel-leer">Gerade sind keine Preise eingetragen. Im Discord stehen sie immer aktuell.</li>';
+    if (ziel.dataset.stand !== html) { ziel.innerHTML = html; ziel.dataset.stand = html; }
+  }
+
   /* ---------- Listen „Wir verkaufen“ / „Wir kaufen“ ---------- */
   function listenZeigen(P) {
+    preistafelZeigen(P);
     const zeile = (s, wert, ab, st, klasse, info) => `<li><a class="zeile" href="/spawner/${slug(s.name)}">
       <span class="z-icon">${spawnerIcon(s.name)}</span>
       <span class="z-text"><b>${esc(s.name)} Spawner</b><small>${ab && !leer(st) ? `ab ${ab} Stück nur ${preis(st)}` : info}</small></span>
@@ -448,7 +461,7 @@
   };
   document.addEventListener('error', e => {
     const img = e.target;
-    if (!(img instanceof HTMLImageElement) || !img.dataset.id || !img.closest('.dash, .sp, .app-seite, .ticker, #gs-treffer')) return;
+    if (!(img instanceof HTMLImageElement) || !img.dataset.id || !img.closest('.start, .dash, .sp, .app-seite, .ticker, #gs-treffer')) return;
     if (img.dataset.art === 'item' && !img.dataset.block) { img.dataset.block = '1'; img.src = BILDER.replace('{art}', 'block').replace('{id}', encodeURIComponent(img.dataset.id)); return; }
     img.remove();
   }, true);
@@ -672,7 +685,7 @@
   function ereignisse(d, markt) {
     const e = [];
     for (const v of d.vouches?.neueste || []) if (v.at) e.push({ art: 'vouch', at: v.at, v });
-    if (d.preise?.aktualisiert) e.push({ art: 'preis', at: d.preise.aktualisiert });
+    if (d.preise?.aktualisiert) e.push({ art: 'preis', at: d.preise.aktualisiert.at ?? d.preise.aktualisiert });
     for (const i of (markt?.items || [])) if (i.at && (!leer(i.ah?.min) || !leer(i.order?.max))) e.push({ art: 'markt', at: i.at, i });
     return e.sort((a, b) => b.at - a.at);
   }
@@ -1042,13 +1055,13 @@
      ========================================================== */
   let karussellGefuellt = false;
   async function karussellFuellen(d) {
-    if (!$('#karussell')) return;
+    if (!$('#karussell') && !$('#start')) return;
     // Clan-Köpfe
     const alle = (d.clans || []).flatMap(c => c.mitglieder.map(m => m.name));
     const koepfe = $('#k-koepfe');
     if (koepfe && alle.length) {
       text('#k-clan-titel', `${tausend(alle.length)} Händler in CM0 und CM1`);
-      koepfe.innerHTML = alle.slice(0, 18).map(n => `<a href="/spieler/${encodeURIComponent(n)}" title="${esc(n)}"><img src="${kopf24(n)}" alt="${esc(n)}" width="36" height="36" loading="lazy"></a>`).join('') + (alle.length > 18 ? `<a class="k-mehr" href="/clan">+${alle.length - 18}</a>` : '');
+      koepfe.innerHTML = alle.slice(0, 24).map(n => `<a href="/spieler/${encodeURIComponent(n)}" title="${esc(n)}"><img src="${kopf24(n)}" alt="${esc(n)}" width="36" height="36" loading="lazy"></a>`).join('') + (alle.length > 24 ? `<a class="k-mehr" href="/clan">${alle.length - 24} weitere</a>` : '');
     }
     if (karussellGefuellt) return;
     karussellGefuellt = true;
@@ -1217,6 +1230,7 @@
     if ($('#vorschau')) $('#vorschau').innerHTML = `<p class="leer">${esc(t)}</p>`;
     if ($('#clans') && !CLANS.length) $('#clans').innerHTML = `<p class="leer">${esc(t)}</p>`;
     kaefigSetzen({ name: 'Preise', preis: '?', art: 'gerade nicht erreichbar' });
+    if ($('#preistafel')) $('#preistafel').innerHTML = `<li class="tafel-leer">${esc(t)}</li>`;
   }
 
   async function laden() {

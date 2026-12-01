@@ -317,8 +317,16 @@ function json(req, res, status, obj, extra = {}) {
   senden(req, res, status, body, { 'Content-Type': TYPEN['.json'], 'Cache-Control': 'no-store', _gzip: body.length > 512 ? zlib.gzipSync(body) : null, ...extra });
 }
 
+// Weihnachtszeit vom 1. Dezember bis 6. Januar (deutsche Zeit): Weihnachtslogo und winterliches Design
+function winterzeit(jetzt = new Date()) {
+  const [m, t] = new Intl.DateTimeFormat('en-US', { timeZone: 'Europe/Berlin', month: 'numeric', day: 'numeric' }).format(jetzt).split('/').map(Number);
+  return m === 12 || (m === 1 && t <= 6);
+}
+const winterlich = html => html.replace('<html lang="de">', '<html lang="de" class="winter">').replaceAll('/logo.png', '/logo-winter.png');
+
 async function seite(req, res, vorlage) {
   const d = await daten();
+  if (winterzeit()) vorlage = winterlich(vorlage);
   // Daten direkt in die Seite legen: kein zweiter Request, Inhalte sofort da
   const roh = JSON.stringify({ daten: d, discord: DISCORD }).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
   const html = Buffer.from(vorlage.replace('<!--START-DATEN-->', () => `<script id="start-daten" type="application/json">${roh}</script>`));
@@ -352,6 +360,7 @@ function sitemap(req, res) {
 
 function nichtGefunden(req, res) {
   const f = dateien.get('/404.html');
+  if (winterzeit()) { const html = Buffer.from(winterlich(f.inhalt.toString())); return senden(req, res, 404, html, { 'Content-Type': TYPEN['.html'], 'Cache-Control': 'no-cache', _gzip: zlib.gzipSync(html) }); }
   senden(req, res, 404, f.inhalt, { 'Content-Type': TYPEN['.html'], 'Cache-Control': 'no-cache', _gzip: f.gzip });
 }
 

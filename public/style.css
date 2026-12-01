@@ -1415,3 +1415,6 @@ a.chip:hover { background: var(--obsidian-3); }
 /* Gruß im Fuß */
 .winter-gruss { margin: 14px 0 0; color: var(--papier); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { .winter .held::before { animation: none; } }
+
+/* Eigene Spawner-Bilder */
+.spi.echt > img { opacity: 1; image-rendering: auto; transition: none; }

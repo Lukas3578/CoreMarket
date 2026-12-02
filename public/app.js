@@ -304,9 +304,16 @@
   /* Spawner als schräger Würfel (wie im Inventar): drei Käfig-Seiten, innen die Kreatur.
    * Lädt die echte Spawner-Textur, liegt sie auf den Seiten; sonst ein selbst gezeichneter Käfig. */
   let spiNr = 0;
+  // Eigene Spawner-Bilder für die Spawner, die CoreMarket handelt
+  const SPAWNER_BILD = { blaze: 'blaze', cow: 'kuh', mooshroom: 'kuh', creeper: 'creeper', iron_golem: 'golem', piglin: 'piglin', zombified_piglin: 'piglin', skeleton: 'skelett', spider: 'spinne', cave_spider: 'spinne' };
   function spawnerIcon(name) {
     if (iconCache.has(name)) return iconCache.get(name);
     const m = mob(name), nr = ++spiNr;
+    if (SPAWNER_BILD[m.id]) {
+      const html = `<span class="spi echt"><img src="/bilder/spawner/${SPAWNER_BILD[m.id]}.png" alt="" width="96" height="96" decoding="async"></span>`;
+      iconCache.set(name, html);
+      return html;
+    }
     const px = (l, x, y, f, w = 1, h = 1) => l.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}"/>`);
     // Kopf der Kreatur (16er-Raster, sichtbar ist 3..13)
     const kopf = [];

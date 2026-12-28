@@ -50,7 +50,7 @@ Der Spieler-Index geht im Hintergrund alle 0,7 s ein Item beim Bot durch (eine R
 | `/api/konto/…`| Abo-Anfragen, werden an den Bot durchgereicht    |
 | `/datenschutz` | Datenschutzerklärung |
 | `/impressum`  | nur wenn `daten/betreiber.json` Name und Anschrift enthält |
-| `/admin`      | Clan-Verwaltung für das Team (nicht in Sitemap und Suchmaschinen) |
+| `/admin`      | leitet zum Admin-Bereich auf `admin-core.mar-ket.de` weiter |
 | `/bild/…`     | Köpfe und Item-Bilder, im Arbeitsspeicher gecacht |
 | `/health`     | `{"ok":true,...}` – für Render und das Keep-Alive |
 
@@ -101,6 +101,7 @@ Dann `http://localhost:3000` öffnen. Mit `npm run dev` startet der Server bei j
 | `PREISE_API`      | Preise vom Bot (Preis-Scanner, ab Bot 4.2.0), Standard: `COREMARKET_API` + `/preise` |
 | `PREISE_DEMO`     | `auto` (Demo-Daten, bis der Bot echte liefert), `an` oder `aus` |
 | `WEBSITE_URL`     | Öffentliche Adresse, Standard: `https://core.mar-ket.de` |
+| `ADMIN_URL`       | Adresse des Admin-Bereichs, Standard: `https://admin-core.mar-ket.de` |
 | `BOT_ADMIN_URL`   | Admin-API des Bots, Standard: `BOT_URL`. Bot auf demselben Server: `http://127.0.0.1:9100` |
 | `BETREIBER_DATEI` | Standard: `daten/betreiber.json` |
 | `BILDER_DIREKT`   | `1` = Bilder direkt von der Quelle laden (dann sehen die Anbieter die IP der Besucher) |
@@ -110,9 +111,11 @@ Eine Einladung, die im Bot eingetragen ist, hat Vorrang vor `DISCORD_INVITE`.
 
 ## Admin-Bereich
 
-Unter `/admin` legt das Team fest, wer in welchem Clan ist: ziehen, Knopf drücken oder mehrere auf einmal auswählen. Angemeldet wird mit den Admin-Konten aus dem Bot-Panel.
+Unter https://admin-core.mar-ket.de legt das Team fest, wer in welchem Clan ist: ziehen, Knopf drücken oder mehrere auf einmal auswählen. Angemeldet wird mit den Admin-Konten aus dem Bot-Panel.
 
 Die Website speichert selbst keine Mitglieder. Jede Änderung geht an den Bot und steht danach auf der Website, in der Discord-Liste und im Panel.
+
+Es ist derselbe Server wie die Website: Der Cloudflare-Tunnel `coremarket-web` leitet auch `admin-core.mar-ket.de` auf `http://localhost:3100`, und `server.js` zeigt unter dieser Adresse den Admin-Bereich. Auf `core.mar-ket.de` gibt es keine Anmeldung. Lokal bleibt `http://localhost:3000/admin`.
 
 **Abgleich mit HugoSMP:** Der Bot gleicht die Clans regelmäßig per `/clan uinfo` ab. Bis Bot 4.13 überschreibt er dabei Änderungen, die nicht zum Spiel passen. Ab Bot 4.14 sind von Hand gesetzte Spieler „fest“ und bleiben, wo sie sind. Ein Klick auf „fest“ schaltet wieder auf automatisch.
 

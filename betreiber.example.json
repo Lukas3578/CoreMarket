@@ -2,5 +2,7 @@
   "name": "Vorname Nachname",
   "anschrift": ["Straße 1", "12345 Ort", "Deutschland"],
   "email": "kontakt@example.de",
+  "whatsapp": "@Name oder Nummer (kann leer bleiben)",
+  "discord": "https://discord.gg/einladung",
   "hoster": "Name des Server-Anbieters, Ort"
 }

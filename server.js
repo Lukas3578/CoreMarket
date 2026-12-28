@@ -5,7 +5,7 @@
  * - holt die Daten vom Bot und hält sie im Speicher (/api/daten)
  * - fällt auf die letzten guten Daten zurück, wenn der Bot kurz weg ist
  * - /health für Render und das Keep-Alive-Script
- * - /admin: Clan-Zuordnung, geht an die Admin-API des Bots (admin.js)
+ * - admin-core.mar-ket.de: Clan-Zuordnung, geht an die Admin-API des Bots (admin.js)
  * - /bild/...: Spielerköpfe und Item-Bilder über den eigenen Server (bilder.js)
  * Keine Abhängigkeiten, nur Node >= 18.
  */
@@ -39,6 +39,9 @@ const BILDER = BILDER_DIREKT || !BILDER_QUELLE ? BILDER_QUELLE : '/bild/item/{ar
 const ITEM_ICON_URL = BILDER_DIREKT || !ICONS_QUELLE ? ICONS_QUELLE : '/bild/icon/{id}.webp';
 // Öffentliche Adresse der Website (für Google, Vorschaubilder und die Sitemap)
 const BASIS = (process.env.WEBSITE_URL || 'https://core.mar-ket.de').replace(/\/+$/, '');
+// Eigene Adresse des Admin-Bereichs. Nur dort gibt es die Anmeldung, /admin auf der Website leitet dorthin weiter.
+const ADMIN_URL = (process.env.ADMIN_URL || 'https://admin-core.mar-ket.de').replace(/\/+$/, '');
+const ADMIN_HOST = new URL(ADMIN_URL).host;
 // Admin-Bereich: Adresse der Bot-Admin-API. Läuft der Bot auf demselben Server, am besten http://127.0.0.1:9100
 const BOT_ADMIN = process.env.BOT_ADMIN_URL || BOT;
 const PUBLIC = path.join(__dirname, 'public');
@@ -154,16 +157,21 @@ const BETREIBER = (() => {
   const datei = process.env.BETREIBER_DATEI || path.join(__dirname, 'daten', 'betreiber.json');
   try {
     const b = JSON.parse(fs.readFileSync(datei, 'utf8')), t = v => typeof v === 'string' ? v.trim() : '';
-    return { name: t(b.name), anschrift: (Array.isArray(b.anschrift) ? b.anschrift : [b.anschrift]).map(t).filter(Boolean), email: t(b.email), hoster: t(b.hoster) };
+    return { name: t(b.name), anschrift: (Array.isArray(b.anschrift) ? b.anschrift : [b.anschrift]).map(t).filter(Boolean), email: t(b.email), whatsapp: t(b.whatsapp), discord: /^https:\/\/discord\.(gg|com)\//.test(t(b.discord)) ? t(b.discord) : '', hoster: t(b.hoster) };
   } catch (e) {
     console.warn(e.code === 'ENOENT' ? '[betreiber] daten/betreiber.json fehlt. Auf /datenschutz steht deshalb kein Name (Vorlage: betreiber.example.json).' : `[betreiber] daten/betreiber.json ist fehlerhaft: ${e.message}`);
-    return { name: '', anschrift: [], email: '', hoster: '' };
+    return { name: '', anschrift: [], email: '', whatsapp: '', discord: '', hoster: '' };
   }
 })();
 const IMPRESSUM = Boolean(BETREIBER.name && BETREIBER.anschrift.length);
 if (IMPRESSUM) SEITEN.push({ pfad: '/impressum', datei: 'impressum', menue: false, titel: 'Impressum – CoreMarket', beschreibung: 'Wer die Website core.mar-ket.de betreibt.' });
-const betreiberHtml = () => `<address>${[BETREIBER.name || 'CoreMarket-Team', ...BETREIBER.anschrift].map(escAttr).join('<br>')}</address>
-<p>${BETREIBER.email ? `E-Mail: <a href="mailto:${escAttr(BETREIBER.email)}">${escAttr(BETREIBER.email)}</a><br>` : ''}Discord: <a href="${escAttr(DISCORD)}" target="_blank" rel="noopener">${escAttr(DISCORD.replace(/^https?:\/\//, ''))}</a>, dort ein Ticket öffnen</p>`;
+const kontaktHtml = () => {
+  const dc = BETREIBER.discord || DISCORD;
+  return `<p>${BETREIBER.email ? `E-Mail: <a href="mailto:${escAttr(BETREIBER.email)}">${escAttr(BETREIBER.email)}</a><br>` : ''}${BETREIBER.whatsapp ? `WhatsApp: ${escAttr(BETREIBER.whatsapp)}<br>` : ''}Discord: <a href="${escAttr(dc)}" target="_blank" rel="noopener">${escAttr(dc.replace(/^https?:\/\//, ''))}</a></p>`;
+};
+const adresseHtml = () => `<address>${[BETREIBER.name || 'CoreMarket-Team', ...BETREIBER.anschrift].map(escAttr).join('<br>')}</address>`;
+const betreiberHtml = () => `${adresseHtml()}\n${kontaktHtml()}`;
+const verantwortlichHtml = () => `<p>${escAttr([BETREIBER.name, ...BETREIBER.anschrift.filter(z => !/^deutschland$/i.test(z))].join(', '))}</p>`;
 const bilderText = () => BILDER_DIREKT
   ? `<p>Spielerköpfe lädt dein Browser direkt von mc-heads.net, Item-Bilder von ${escAttr([BILDER_HOST, ICONS_HOST].filter(Boolean).map(h => h.replace('https://', '')).join(' und '))}. Diese Anbieter sehen dabei deine IP-Adresse. Rechtsgrundlage ist unser berechtigtes Interesse an einer verständlichen Darstellung (Art. 6 Abs. 1 lit. f DSGVO).</p>`
   : `<p>Spielerköpfe kommen ursprünglich von mc-heads.net, Item-Bilder von ${escAttr([BILDER_HOST, ICONS_HOST].filter(Boolean).map(h => h.replace('https://', '')).join(' und '))}. Unser Server holt die Bilder dort ab und liefert sie selbst aus. Diese Anbieter sehen den angefragten Minecraft-Namen oder das Item und die Adresse unseres Servers, aber nicht deine IP-Adresse.</p>`;
@@ -218,11 +226,11 @@ function baueSeiten() {
   for (const s of SEITEN) {
     const nav = seitenleiste(s);
     const inhalt = s.inhalt ?? fs.readFileSync(path.join(SEITEN_DIR, s.datei + '.html'), 'utf8');
-    const seitenInhalt = inhalt.replace('{{BETREIBER}}', betreiberHtml).replace('{{BILDER_TEXT}}', bilderText).replace('{{HOSTER}}', () => BETREIBER.hoster ? ` bei ${escAttr(BETREIBER.hoster)}` : '');
+    const seitenInhalt = inhalt.replace('{{BETREIBER}}', betreiberHtml).replace('{{ADRESSE}}', adresseHtml).replace('{{KONTAKT}}', kontaktHtml).replace('{{VERANTWORTLICH}}', verantwortlichHtml).replace('{{BILDER_TEXT}}', bilderText).replace('{{HOSTER}}', () => BETREIBER.hoster ? ` bei ${escAttr(BETREIBER.hoster)}` : '');
     const html = layout
       .replace('{{INHALT}}', () => seitenInhalt)
       .replace('{{ROBOTS}}', s.intern ? '<meta name="robots" content="noindex, nofollow">' : '')
-      .replace('{{RECHTLICHES}}', `<a href="/datenschutz">Datenschutz</a>${IMPRESSUM ? '<a href="/impressum">Impressum</a>' : ''}<a href="/admin" rel="nofollow">Team-Login</a>`)
+      .replace('{{RECHTLICHES}}', `<a href="/datenschutz">Datenschutz</a>${IMPRESSUM ? '<a href="/impressum">Impressum</a>' : ''}<a href="${escAttr(ADMIN_URL)}" rel="nofollow">Team-Login</a>`)
       .replaceAll('{{BASIS}}', escAttr(BASIS))
       .replace('{{NAV}}', nav)
       .replace('{{KOPF_LINKS}}', kopfLinks(s))
@@ -427,6 +435,10 @@ function datei(req, res, url) {
   return true;
 }
 
+function weiter(req, res, ziel) { // vorübergehend, wird nicht gemerkt
+  res.writeHead(302, { ...SICHERHEIT, Location: ziel, 'Cache-Control': 'no-store' });
+  res.end();
+}
 function umleiten(req, res, ziel) {
   res.writeHead(301, { ...SICHERHEIT, Location: ziel, 'Cache-Control': 'public, max-age=3600' });
   res.end();
@@ -454,9 +466,19 @@ const server = http.createServer(async (req, res) => {
   try {
     const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (url.startsWith('/api/konto/') && (req.method === 'GET' || req.method === 'POST')) return await konto(req, res, url);
-    if (url.startsWith('/api/admin/')) return await adminHttp(req, res, url);
+    const host = String(req.headers.host || '').toLowerCase(), adminHost = host === ADMIN_HOST;
+    const testRechner = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host); // lokal starten: alles unter einer Adresse
+    if (url.startsWith('/api/admin/')) return adminHost || testRechner ? await adminHttp(req, res, url) : json(req, res, 404, { error: 'Gibt es nicht.' });
     if (req.method !== 'GET' && req.method !== 'HEAD') return senden(req, res, 405, 'Methode nicht erlaubt', { Allow: 'GET, HEAD', 'Content-Type': TYPEN['.txt'] });
     if (url.includes('..') || url.includes('\0')) return nichtGefunden(req, res);
+
+    if (adminHost) {
+      if (url === '/') return await seite(req, res, SEITEN_HTML.get('/admin'));
+      if (url === '/robots.txt') return senden(req, res, 200, 'User-agent: *\nDisallow: /\n', { 'Content-Type': TYPEN['.txt'] });
+      if (url === '/admin') return weiter(req, res, '/');
+      // Alles andere außer Dateien, Bildern und Daten gehört zur Website
+      if (url !== '/health' && !url.startsWith('/api/') && !url.startsWith('/bild/') && (url === '/404.html' || !dateien.has(url))) return weiter(req, res, BASIS + encodeURI(url) + new URL(req.url, 'http://x').search);
+    } else if (url === '/admin' && !testRechner) return weiter(req, res, ADMIN_URL);
 
     if (url === '/health' || url === '/healthz') return json(req, res, 200, { ok: true, laufzeit: Math.round((Date.now() - START) / 1000), daten: cache.daten ? Math.round((Date.now() - cache.zeit) / 1000) + 's alt' : 'keine', fehler: cache.fehler });
     if (url.startsWith('/bild/')) return await bildHttp(req, res, url);
@@ -518,7 +540,7 @@ const server = http.createServer(async (req, res) => {
 
 server.keepAliveTimeout = 65000;
 server.listen(PORT, () => {
-  console.log(`CoreMarket läuft auf Port ${PORT}, Daten von ${API}`);
+  console.log(`CoreMarket läuft auf Port ${PORT}, Daten von ${API}, Admin unter ${ADMIN_URL}`);
   holeDaten();
   setTimeout(() => SPIELER.dauerlauf(), 15000).unref(); // Spieler-Index im Hintergrund
   // Daten warm halten, damit Besucher nie auf den Bot warten müssen

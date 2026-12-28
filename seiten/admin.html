@@ -1,0 +1,48 @@
+<section class="seitenkopf">
+  <div class="breite admin-kopf">
+    <div>
+      <h1>Clan-Verwaltung</h1>
+      <p class="einleitung" id="ad-text">Melde dich mit deinem Admin-Konto aus dem Bot-Panel an.</p>
+    </div>
+    <div class="admin-ich" id="ad-ich" hidden>
+      <p>Angemeldet als <b id="ad-name"></b></p>
+      <button type="button" class="knopf zweit klein" id="ad-raus">Abmelden</button>
+    </div>
+  </div>
+</section>
+
+<section class="abschnitt kurz-oben">
+  <div class="breite" id="admin">
+    <p class="leer" id="ad-lade">Einen Moment …</p>
+
+    <form class="admin-login" id="ad-login" hidden>
+      <label class="feld"><span>Name</span><input type="text" name="name" autocomplete="username" spellcheck="false" autocapitalize="none" maxlength="24" required></label>
+      <label class="feld"><span>Passwort</span><input type="password" name="passwort" autocomplete="current-password" maxlength="200" required></label>
+      <button class="knopf">Anmelden</button>
+      <p class="admin-fehler" id="ad-login-fehler" role="alert" hidden></p>
+    </form>
+
+    <div id="ad-app" hidden>
+      <div class="admin-leiste">
+        <label class="suche"><span class="sr">Spieler suchen</span><input type="search" id="ad-suche" placeholder="Spieler suchen" autocomplete="off" spellcheck="false"></label>
+        <button type="button" class="knopf" id="ad-neu-auf" aria-expanded="false" aria-controls="ad-neu">Spieler hinzufügen</button>
+        <button type="button" class="knopf zweit" id="ad-abgleich">Mit HugoSMP abgleichen</button>
+      </div>
+
+      <form class="admin-neu" id="ad-neu" hidden>
+        <label class="feld"><span>Minecraft-Namen, mehrere mit Komma oder Leerzeichen trennen</span><input type="text" name="namen" autocomplete="off" spellcheck="false" autocapitalize="none" placeholder="Steve, Alex_99" required></label>
+        <label class="feld"><span>Clan</span><select name="clan"></select></label>
+        <button class="knopf">Hinzufügen</button>
+      </form>
+
+      <p class="admin-hinweis" id="ad-hinweis" hidden></p>
+      <p class="admin-fehler" id="ad-fehler" role="alert" hidden></p>
+
+      <div class="admin-spalten" id="ad-spalten"></div>
+
+      <details class="admin-verlauf"><summary>Letzte Änderungen im Clan</summary><ul id="ad-verlauf"></ul></details>
+    </div>
+  </div>
+
+  <div class="admin-auswahl" id="ad-auswahl" role="region" aria-label="Auswahl" hidden></div>
+</section>

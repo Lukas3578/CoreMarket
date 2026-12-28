@@ -1,6 +1,6 @@
 # CoreMarket – Website
 
-Öffentliche Website von CoreMarket, dem Spawner-Clan auf HugoSMP. Läuft als kleiner Node-Server (ohne Abhängigkeiten) auf Render und zeigt live vom CoreMarket-Bot:
+Öffentliche Website von CoreMarket, dem Spawner-Clan auf HugoSMP. Live unter https://core.mar-ket.de. Läuft als kleiner Node-Server (ohne Abhängigkeiten) und zeigt live vom CoreMarket-Bot:
 
 - Spawner-Preise mit Staffelpreisen und Preisrechner
 - Clan-Mitglieder (CM0/CM1) mit Namenssuche
@@ -15,6 +15,9 @@ server.js            Webserver: Seiten bauen, Bot-Daten cachen, /health
 seiten/              die einzelnen Seiten (_layout.html = Kopf, Menü, Fuß)
 wiki/                Wiki-Artikel als Markdown, eine Datei = ein Artikel
 wiki.js              macht aus den Markdown-Dateien die Wiki-Seiten
+admin.js             Admin-Bereich: reicht Clan-Änderungen an den Bot weiter
+bilder.js            Spielerköpfe und Item-Bilder über den eigenen Server
+betreiber.example.json  Vorlage für daten/betreiber.json (Name und Anschrift für den Datenschutz)
 spieler.js           Spieler-Index: wer verkauft was im Auktionshaus (aus den Item-Daten des Bots)
 preise-demo.js       Demo-Preise für /auction-orders, solange der Bot noch keine liefert
 public/              CSS, JS, Logo und andere Dateien für den Browser
@@ -45,6 +48,10 @@ Der Spieler-Index geht im Hintergrund alle 0,7 s ein Item beim Bot durch (eine R
 | `/api/preise` | Preise aller Items (vom Bot, 45 s gecacht) |
 | `/api/preise/<id>` | ein Item mit Verlauf |
 | `/api/konto/…`| Abo-Anfragen, werden an den Bot durchgereicht    |
+| `/datenschutz` | Datenschutzerklärung |
+| `/impressum`  | nur wenn `daten/betreiber.json` Name und Anschrift enthält |
+| `/admin`      | Clan-Verwaltung für das Team (nicht in Sitemap und Suchmaschinen) |
+| `/bild/…`     | Köpfe und Item-Bilder, im Arbeitsspeicher gecacht |
 | `/health`     | `{"ok":true,...}` – für Render und das Keep-Alive |
 
 Neue Seite anlegen: Datei in `seiten/` erstellen und in `server.js` bei `SEITEN` eintragen. Menü, Titel und Sitemap kommen dann automatisch.
@@ -93,9 +100,38 @@ Dann `http://localhost:3000` öffnen. Mit `npm run dev` startet der Server bei j
 | `BOT_URL`         | Adresse des Bots, Standard: aus `COREMARKET_API` (`https://hugo.vortexpvp.eu`) |
 | `PREISE_API`      | Preise vom Bot (Preis-Scanner, ab Bot 4.2.0), Standard: `COREMARKET_API` + `/preise` |
 | `PREISE_DEMO`     | `auto` (Demo-Daten, bis der Bot echte liefert), `an` oder `aus` |
+| `WEBSITE_URL`     | Öffentliche Adresse, Standard: `https://core.mar-ket.de` |
+| `BOT_ADMIN_URL`   | Admin-API des Bots, Standard: `BOT_URL`. Bot auf demselben Server: `http://127.0.0.1:9100` |
+| `BETREIBER_DATEI` | Standard: `daten/betreiber.json` |
+| `BILDER_DIREKT`   | `1` = Bilder direkt von der Quelle laden (dann sehen die Anbieter die IP der Besucher) |
 | `ITEM_BILDER`     | Quelle der Item-Bilder, Standard: `https://assets.mcasset.cloud/1.21.4/assets/minecraft/textures/{art}/{id}.png` |
 
 Eine Einladung, die im Bot eingetragen ist, hat Vorrang vor `DISCORD_INVITE`.
+
+## Admin-Bereich
+
+Unter `/admin` legt das Team fest, wer in welchem Clan ist: ziehen, Knopf drücken oder mehrere auf einmal auswählen. Angemeldet wird mit den Admin-Konten aus dem Bot-Panel.
+
+Die Website speichert selbst keine Mitglieder. Jede Änderung geht an den Bot und steht danach auf der Website, in der Discord-Liste und im Panel.
+
+**Abgleich mit HugoSMP:** Der Bot gleicht die Clans regelmäßig per `/clan uinfo` ab. Bis Bot 4.13 überschreibt er dabei Änderungen, die nicht zum Spiel passen. Ab Bot 4.14 sind von Hand gesetzte Spieler „fest“ und bleiben, wo sie sind. Ein Klick auf „fest“ schaltet wieder auf automatisch.
+
+**Läuft der Bot auf demselben Server**, sollte die Website ihn direkt ansprechen. Dann zählt die Sperre gegen Passwort-Raten im Bot pro Besucher und nicht für alle zusammen:
+
+```bash
+cd /app/coremarket-website
+BOT_ADMIN_URL=http://127.0.0.1:9100 pm2 restart coremarket-web --update-env && pm2 save
+```
+
+## Betreiberdaten
+
+```bash
+mkdir -p daten && cp betreiber.example.json daten/betreiber.json
+nano daten/betreiber.json
+pm2 restart coremarket-web
+```
+
+`daten/` wird nie ins Repository übernommen.
 
 ## Auf Render einrichten
 
@@ -148,4 +184,4 @@ oder als Cronjob, alle 5 Minuten ein einzelner Aufruf:
 
 **Nie** öffentlich: Geld der Mitglieder, „vertrauenswürdig“, Notizen, Discord-IDs, Bank-Kontostand und Zahlungen.
 
-Die Spielerköpfe kommen von mc-heads.net.
+Die Spielerköpfe kommen von mc-heads.net, werden aber über den eigenen Server ausgeliefert.

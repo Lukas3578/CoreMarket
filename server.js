@@ -5,6 +5,8 @@
  * - holt die Daten vom Bot und hält sie im Speicher (/api/daten)
  * - fällt auf die letzten guten Daten zurück, wenn der Bot kurz weg ist
  * - /health für Render und das Keep-Alive-Script
+ * - /admin: Clan-Zuordnung, geht an die Admin-API des Bots (admin.js)
+ * - /bild/...: Spielerköpfe und Item-Bilder über den eigenen Server (bilder.js)
  * Keine Abhängigkeiten, nur Node >= 18.
  */
 const http = require('node:http');
@@ -21,15 +23,24 @@ const TIMEOUT_MS = 8000;
 // Abo-Funktionen (Login, Endertruhe/Inventar) laufen über den Bot. Die Website reicht die Anfragen nur durch.
 const BOT = (process.env.BOT_URL || new URL(API).origin).replace(/\/+$/, '');
 // Item-Bilder (Vanilla-Texturen). Eigene Quelle per ITEM_BILDER, {art} = item oder block, {id} = z. B. diamond_sword
-const BILDER = process.env.ITEM_BILDER || 'https://assets.mcasset.cloud/1.21.4/assets/minecraft/textures/{art}/{id}.png';
+const BILDER_QUELLE = process.env.ITEM_BILDER || 'https://assets.mcasset.cloud/1.21.4/assets/minecraft/textures/{art}/{id}.png';
 // Preise aus Auktionshaus und Orders (bot/preistracker.js). PREISE_DEMO: auto = Demo-Daten, bis der Bot echte liefert; an; aus
 const PREISE_API = (process.env.PREISE_API || `${API.replace(/\/+$/, '')}/preise`).replace(/\/+$/, '');
 const PREISE_DEMO = (process.env.PREISE_DEMO || 'auto').toLowerCase();
-const BILDER_HOST = (() => { try { return new URL(BILDER.replace(/[{}]/g, '')).origin; } catch { return ''; } })();
+const BILDER_HOST = (() => { try { return new URL(BILDER_QUELLE.replace(/[{}]/g, '')).origin; } catch { return ''; } })();
 // Fertig gerenderte Inventar-Icons (Blöcke als 3D-Würfel, Treppen als Treppe …) von rendermite, {id} = z. B. tuff_stairs.
 // Fehlt ein Icon, nimmt die Seite die Textur von ITEM_BILDER.
-const ITEM_ICON_URL = process.env.ITEM_ICONS || 'https://assets.rendermite.dev/icons/26.3/items/minecraft/{id}.webp';
-const ICONS_HOST = (() => { try { return new URL(ITEM_ICON_URL.replace(/[{}]/g, '')).origin; } catch { return ''; } })();
+const ICONS_QUELLE = process.env.ITEM_ICONS || 'https://assets.rendermite.dev/icons/26.3/items/minecraft/{id}.webp';
+const ICONS_HOST = (() => { try { return new URL(ICONS_QUELLE.replace(/[{}]/g, '')).origin; } catch { return ''; } })();
+// Spielerköpfe und Item-Bilder laufen über den eigenen Server (bilder.js), damit fremde Server keine Besucher-IPs sehen.
+// BILDER_DIREKT=1 lädt sie wieder direkt von der Quelle. Der Text auf /datenschutz passt sich an.
+const BILDER_DIREKT = /^(1|an|true)$/i.test(process.env.BILDER_DIREKT || '');
+const BILDER = BILDER_DIREKT || !BILDER_QUELLE ? BILDER_QUELLE : '/bild/item/{art}/{id}.png';
+const ITEM_ICON_URL = BILDER_DIREKT || !ICONS_QUELLE ? ICONS_QUELLE : '/bild/icon/{id}.webp';
+// Öffentliche Adresse der Website (für Google, Vorschaubilder und die Sitemap)
+const BASIS = (process.env.WEBSITE_URL || 'https://core.mar-ket.de').replace(/\/+$/, '');
+// Admin-Bereich: Adresse der Bot-Admin-API. Läuft der Bot auf demselben Server, am besten http://127.0.0.1:9100
+const BOT_ADMIN = process.env.BOT_ADMIN_URL || BOT;
 const PUBLIC = path.join(__dirname, 'public');
 const START = Date.now();
 
@@ -44,6 +55,7 @@ const TYPEN = {
   '.txt': 'text/plain; charset=utf-8',
   '.xml': 'application/xml; charset=utf-8',
   '.webmanifest': 'application/manifest+json',
+  '.woff2': 'font/woff2',
 };
 const KOMPRIMIERBAR = /^(text\/|application\/(json|xml|manifest)|image\/svg)/;
 
@@ -54,10 +66,10 @@ const SICHERHEIT = {
   'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
   'Content-Security-Policy': [
     "default-src 'self'",
-    `img-src 'self' data: https://mc-heads.net${BILDER_HOST ? ' ' + BILDER_HOST : ''}${ICONS_HOST && ICONS_HOST !== BILDER_HOST ? ' ' + ICONS_HOST : ''}`,
-    "style-src 'self' https://fonts.googleapis.com",
+    `img-src 'self' data:${BILDER_DIREKT ? [...new Set([' https://mc-heads.net', BILDER_HOST && ' ' + BILDER_HOST, ICONS_HOST && ' ' + ICONS_HOST])].join('') : ''}`,
+    "style-src 'self'",
     "style-src-attr 'unsafe-inline'",
-    "font-src https://fonts.gstatic.com",
+    "font-src 'self'",
     "script-src 'self'",
     "connect-src 'self'",
     "base-uri 'none'",
@@ -88,7 +100,7 @@ ladeDateien();
 /* ---------- Seiten ---------- */
 // Reihenfolge = Reihenfolge im Menü. "menue: false" -> nicht im Hauptmenü.
 const SEITEN = [
-  { pfad: '/', datei: 'start', name: 'Startseite', icon: 'start', gruppe: 'Handel', titel: 'CoreMarket – Spawner kaufen und verkaufen auf HugoSMP',
+  { pfad: '/', datei: 'start', name: 'Startseite', icon: 'start', gruppe: 'Handel', js: 'start.js', titel: 'CoreMarket – Spawner kaufen und verkaufen auf HugoSMP',
     beschreibung: 'CoreMarket ist der Spawner-Trading-Clan auf HugoSMP: faire Preise für Blaze, Iron Golem, Creeper und mehr – sicher über Discord-Tickets mit verifizierten Händlern.' },
   { pfad: '/live', datei: 'live', name: 'Live-Feed', icon: 'live', gruppe: 'Handel', titel: 'Live-Feed – CoreMarket',
     beschreibung: 'Was gerade bei CoreMarket passiert: neue Bewertungen, geänderte Preise und frisch gescannte Items aus dem Auktionshaus.' },
@@ -110,6 +122,9 @@ const SEITEN = [
     beschreibung: 'Deine gemerkten Spawner und Spieler mit aktuellen Preisen.' },
   { pfad: '/abo', datei: 'abo', name: 'Abo', icon: 'abo', gruppe: 'Unten', skript: true, titel: 'Abo: Endertruhe und Inventar ansehen – CoreMarket',
     beschreibung: 'Mit dem CoreMarket-Abo siehst du Endertruhen und Inventare anderer Spieler auf HugoSMP.' },
+  { pfad: '/datenschutz', datei: 'datenschutz', menue: false, titel: 'Datenschutzerklärung – CoreMarket',
+    beschreibung: 'Welche Daten core.mar-ket.de verarbeitet, warum, wie lange und welche Rechte du hast.' },
+  { pfad: '/admin', datei: 'admin', menue: false, intern: true, js: 'admin.js', titel: 'Admin – CoreMarket', beschreibung: 'Clan-Verwaltung für das CoreMarket-Team.' },
   // Ein Profil pro Clan-Mitglied: /spieler/<name>
   { pfad: '/spieler/{{SLUG}}', datei: 'spieler', menue: false, aktiv: '/spieler', dynamisch: true, titel: '{{SPIELER}} auf HugoSMP – CoreMarket',
     beschreibung: '{{SPIELER}} auf HugoSMP: was er gerade im Auktionshaus verkauft, Orders, Skin und Bewertungen.' },
@@ -131,6 +146,27 @@ if (WIKI.length) {
 }
 
 const SEITEN_DIR = path.join(__dirname, 'seiten');
+
+/* ---------- Betreiber (für Datenschutz und Impressum) ----------
+ * Steht in daten/betreiber.json (Vorlage: betreiber.example.json). Der Ordner daten/ kommt nie ins Repository,
+ * weil es öffentlich ist. Sind Name und Anschrift eingetragen, gibt es zusätzlich /impressum. */
+const BETREIBER = (() => {
+  const datei = process.env.BETREIBER_DATEI || path.join(__dirname, 'daten', 'betreiber.json');
+  try {
+    const b = JSON.parse(fs.readFileSync(datei, 'utf8')), t = v => typeof v === 'string' ? v.trim() : '';
+    return { name: t(b.name), anschrift: (Array.isArray(b.anschrift) ? b.anschrift : [b.anschrift]).map(t).filter(Boolean), email: t(b.email), hoster: t(b.hoster) };
+  } catch (e) {
+    console.warn(e.code === 'ENOENT' ? '[betreiber] daten/betreiber.json fehlt. Auf /datenschutz steht deshalb kein Name (Vorlage: betreiber.example.json).' : `[betreiber] daten/betreiber.json ist fehlerhaft: ${e.message}`);
+    return { name: '', anschrift: [], email: '', hoster: '' };
+  }
+})();
+const IMPRESSUM = Boolean(BETREIBER.name && BETREIBER.anschrift.length);
+if (IMPRESSUM) SEITEN.push({ pfad: '/impressum', datei: 'impressum', menue: false, titel: 'Impressum – CoreMarket', beschreibung: 'Wer die Website core.mar-ket.de betreibt.' });
+const betreiberHtml = () => `<address>${[BETREIBER.name || 'CoreMarket-Team', ...BETREIBER.anschrift].map(escAttr).join('<br>')}</address>
+<p>${BETREIBER.email ? `E-Mail: <a href="mailto:${escAttr(BETREIBER.email)}">${escAttr(BETREIBER.email)}</a><br>` : ''}Discord: <a href="${escAttr(DISCORD)}" target="_blank" rel="noopener">${escAttr(DISCORD.replace(/^https?:\/\//, ''))}</a>, dort ein Ticket öffnen</p>`;
+const bilderText = () => BILDER_DIREKT
+  ? `<p>Spielerköpfe lädt dein Browser direkt von mc-heads.net, Item-Bilder von ${escAttr([BILDER_HOST, ICONS_HOST].filter(Boolean).map(h => h.replace('https://', '')).join(' und '))}. Diese Anbieter sehen dabei deine IP-Adresse. Rechtsgrundlage ist unser berechtigtes Interesse an einer verständlichen Darstellung (Art. 6 Abs. 1 lit. f DSGVO).</p>`
+  : `<p>Spielerköpfe kommen ursprünglich von mc-heads.net, Item-Bilder von ${escAttr([BILDER_HOST, ICONS_HOST].filter(Boolean).map(h => h.replace('https://', '')).join(' und '))}. Unser Server holt die Bilder dort ab und liefert sie selbst aus. Diese Anbieter sehen den angefragten Minecraft-Namen oder das Item und die Adresse unseres Servers, aber nicht deine IP-Adresse.</p>`;
 
 // Icons für die Seitenleiste (Linien-Icons, 24er Raster)
 const ICONS = {
@@ -182,8 +218,12 @@ function baueSeiten() {
   for (const s of SEITEN) {
     const nav = seitenleiste(s);
     const inhalt = s.inhalt ?? fs.readFileSync(path.join(SEITEN_DIR, s.datei + '.html'), 'utf8');
+    const seitenInhalt = inhalt.replace('{{BETREIBER}}', betreiberHtml).replace('{{BILDER_TEXT}}', bilderText).replace('{{HOSTER}}', () => BETREIBER.hoster ? ` bei ${escAttr(BETREIBER.hoster)}` : '');
     const html = layout
-      .replace('{{INHALT}}', () => inhalt)
+      .replace('{{INHALT}}', () => seitenInhalt)
+      .replace('{{ROBOTS}}', s.intern ? '<meta name="robots" content="noindex, nofollow">' : '')
+      .replace('{{RECHTLICHES}}', `<a href="/datenschutz">Datenschutz</a>${IMPRESSUM ? '<a href="/impressum">Impressum</a>' : ''}<a href="/admin" rel="nofollow">Team-Login</a>`)
+      .replaceAll('{{BASIS}}', escAttr(BASIS))
       .replace('{{NAV}}', nav)
       .replace('{{KOPF_LINKS}}', kopfLinks(s))
       .replace('{{FUSS_NAV}}', fussNav())
@@ -203,6 +243,14 @@ const SEITEN_HTML = baueSeiten();
 
 /* ---------- Bot-Daten mit Cache ---------- */
 const cache = { daten: null, zeit: 0, fehler: null, laeuft: null };
+// Nach einer Änderung im Admin-Bereich liefert der Bot bis zu 60 s lang noch die alte Liste aus seinem Cache.
+// So lange gilt hier die neue, sonst würde die Clan-Seite kurz zurückspringen.
+let clanNeu = null;
+const mitClanNeu = d => {
+  if (!clanNeu) return d;
+  if (Date.now() - clanNeu.at > 90000 || Number(d.stand) > clanNeu.at) { clanNeu = null; return d; }
+  return { ...d, clans: clanNeu.clans };
+};
 
 async function holeDaten() {
   if (cache.laeuft) return cache.laeuft;
@@ -214,7 +262,7 @@ async function holeDaten() {
       if (!r.ok) throw new Error(`Bot antwortet mit HTTP ${r.status}`);
       const d = await r.json();
       if (!d || typeof d !== 'object') throw new Error('Bot liefert keine gültigen Daten');
-      cache.daten = d; cache.zeit = Date.now(); cache.fehler = null;
+      cache.daten = mitClanNeu(d); cache.zeit = Date.now(); cache.fehler = null;
     } catch (e) {
       cache.fehler = e.name === 'AbortError' ? 'Bot antwortet nicht (Timeout)' : e.message;
       console.warn(`[daten] ${cache.fehler}`);
@@ -234,19 +282,51 @@ async function daten() {
   return cache.daten ? { ...cache.daten, _alt: Date.now() - cache.zeit > CACHE_MS * 4 } : null;
 }
 
+/* ---------- Besucher-IP: Kopfzeilen nur glauben, wenn die Anfrage vom Tunnel auf diesem Server kommt ---------- */
+function besucherIp(req) {
+  const von = String(req.socket.remoteAddress || '').replace(/^::ffff:/, '');
+  if (von === '127.0.0.1' || von === '::1' || process.env.RENDER) return String(req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || von).split(',')[0].trim().slice(0, 45);
+  return von;
+}
+const lesen = (req, max) => new Promise(ok => { let b = ''; req.on('data', c => { b += c; if (b.length > max) { ok(null); req.destroy(); } }); req.on('end', () => ok(b)); req.on('error', () => ok(null)); });
+
+/* ---------- Admin-Bereich (admin.js) ---------- */
+const ADMIN = require('./admin')({ bot: BOT_ADMIN, besucherIp, nachAenderung: clans => {
+  if (!clans) return;
+  clanNeu = { at: Date.now(), clans };
+  if (cache.daten) cache.daten = { ...cache.daten, clans };
+} });
+async function adminHttp(req, res, url) {
+  if (req.method !== 'POST') return json(req, res, 405, { error: 'Methode nicht erlaubt.' }, { Allow: 'POST' });
+  const roh = await lesen(req, 10000);
+  if (roh === null) return json(req, res, 413, { error: 'Anfrage zu groß.' });
+  let body = {}; try { body = JSON.parse(roh || '{}') || {}; } catch { return json(req, res, 400, { error: 'Ungültige Anfrage.' }); }
+  const r = await ADMIN(req, url.slice('/api/admin/'.length), body);
+  return json(req, res, r.status, r.daten, r.kopf);
+}
+
+/* ---------- Bilder über den eigenen Server (bilder.js) ---------- */
+const BILD = require('./bilder')({ item: BILDER_QUELLE, icon: ICONS_QUELLE, direkt: BILDER_DIREKT });
+async function bildHttp(req, res, url) {
+  const b = await BILD(url);
+  if (!b) return nichtGefunden(req, res);
+  if (b.umleiten) { res.writeHead(302, { ...SICHERHEIT, Location: b.umleiten, 'Cache-Control': 'public, max-age=86400' }); return res.end(); }
+  senden(req, res, b.status, b.inhalt, { 'Content-Type': b.typ, 'Cache-Control': `public, max-age=${b.cache}` });
+}
+
 /* ---------- Abo: Anfragen an den Bot durchreichen ---------- */
 async function konto(req, res, url) {
   const rest = url.slice('/api/konto/'.length);
   if (!/^(info|login|login\/status|ich|logout|abo|abo\/abbrechen|ansehen)$/.test(rest)) return json(req, res, 404, { error: 'Gibt es nicht.' });
   let body;
   if (req.method === 'POST') {
-    body = await new Promise((ok, nein) => { let b = ''; req.on('data', c => { b += c; if (b.length > 4000) { nein(new Error('zu groß')); req.destroy(); } }); req.on('end', () => ok(b)); req.on('error', nein); }).catch(() => null);
+    body = await lesen(req, 4000);
     if (body === null) return json(req, res, 413, { error: 'Anfrage zu groß.' });
   }
   const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), rest === 'ansehen' ? 45000 : 12000);
   try {
     const q = new URL(req.url, 'http://x').search;
-    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    const ip = besucherIp(req);
     const r = await fetch(`${BOT}/api/kunde/${rest}${q}`, { method: req.method === 'POST' ? 'POST' : 'GET', signal: ctrl.signal, body: body || undefined,
       headers: { 'content-type': 'application/json', 'user-agent': 'CoreMarket-Website', 'x-kunde-ip': ip, ...(req.headers.authorization ? { authorization: req.headers.authorization } : {}) } });
     const text = await r.text(); let d; try { d = JSON.parse(text); } catch { d = { error: 'Der Bot hat komisch geantwortet.' }; }
@@ -342,7 +422,7 @@ function datei(req, res, url) {
   const f = dateien.get(url);
   if (!f) return false;
   if (req.headers['if-none-match'] === f.etag) { res.writeHead(304, { ...SICHERHEIT, ETag: f.etag }); res.end(); return true; }
-  const lange = /\?v=/.test(req.url) || /\.(png|ico|svg)$/.test(url);
+  const lange = /\?v=/.test(req.url) || /\.(png|ico|svg|woff2)$/.test(url);
   senden(req, res, 200, f.inhalt, { 'Content-Type': f.typ, ETag: f.etag, 'Cache-Control': lange ? 'public, max-age=31536000, immutable' : 'public, max-age=300', _gzip: f.gzip });
   return true;
 }
@@ -355,11 +435,10 @@ function umleiten(req, res, ziel) {
 const spawnerSlug = n => String(n).toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 function sitemap(req, res) {
-  const basis = `https://${req.headers.host || 'coremarket.onrender.com'}`;
-  const pfade = SEITEN.filter(s => !s.dynamisch).map(s => s.pfad)
+  const pfade = SEITEN.filter(s => !s.dynamisch && !s.intern).map(s => s.pfad)
     .concat((cache.daten?.preise?.spawner || []).map(x => `/spawner/${spawnerSlug(x.name)}`))
     .concat((cache.daten?.clans || []).flatMap(c => c.mitglieder.map(m => `/spieler/${m.name}`)));
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pfade.map(p => `  <url><loc>${basis}${p}</loc></url>`).join('\n')}\n</urlset>\n`;
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${pfade.map(p => `  <url><loc>${BASIS}${p}</loc></url>`).join('\n')}\n</urlset>\n`;
   senden(req, res, 200, xml, { 'Content-Type': TYPEN['.xml'], 'Cache-Control': 'public, max-age=3600' });
 }
 
@@ -371,14 +450,16 @@ function nichtGefunden(req, res) {
 
 const server = http.createServer(async (req, res) => {
   const t0 = Date.now();
-  res.on('finish', () => { if (req.url !== '/health') console.log(`${req.method} ${req.url} ${res.statusCode} ${Date.now() - t0}ms`); });
+  res.on('finish', () => { if (req.url !== '/health') console.log(`${req.method} ${req.url.split('?')[0]} ${res.statusCode} ${Date.now() - t0}ms`); });
   try {
     const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (url.startsWith('/api/konto/') && (req.method === 'GET' || req.method === 'POST')) return await konto(req, res, url);
+    if (url.startsWith('/api/admin/')) return await adminHttp(req, res, url);
     if (req.method !== 'GET' && req.method !== 'HEAD') return senden(req, res, 405, 'Methode nicht erlaubt', { Allow: 'GET, HEAD', 'Content-Type': TYPEN['.txt'] });
     if (url.includes('..') || url.includes('\0')) return nichtGefunden(req, res);
 
     if (url === '/health' || url === '/healthz') return json(req, res, 200, { ok: true, laufzeit: Math.round((Date.now() - START) / 1000), daten: cache.daten ? Math.round((Date.now() - cache.zeit) / 1000) + 's alt' : 'keine', fehler: cache.fehler });
+    if (url.startsWith('/bild/')) return await bildHttp(req, res, url);
     if (url === '/api/preise' || url.startsWith('/api/preise/')) return await preise(req, res, url);
     if (url === '/api/spieler') return json(req, res, 200, SPIELER.top(40), { 'Cache-Control': 'public, max-age=60' });
     if (url.startsWith('/api/spieler/')) {
@@ -410,7 +491,7 @@ const server = http.createServer(async (req, res) => {
         richtig = m?.name || sm[1];
       }
       if (richtig !== sm[1]) return umleiten(req, res, `/spieler/${richtig}`);
-      const vorlage = SEITEN_HTML.get('/spieler/{{SLUG}}').replaceAll('{{SLUG}}', richtig).replaceAll('{{SPIELER}}', escAttr(richtig));
+      const vorlage = SEITEN_HTML.get('/spieler/{{SLUG}}').replaceAll('{{SLUG}}', richtig).replaceAll('{{SKIN}}', richtig.replace(/^[.*]/, '')).replaceAll('{{SPIELER}}', escAttr(richtig));
       return await seite(req, res, vorlage);
     }
     // Den Spieler-Marktplatz gibt es nicht mehr: alte Links landen bei den Spawner-Preisen
@@ -425,6 +506,7 @@ const server = http.createServer(async (req, res) => {
       return await seite(req, res, vorlage);
     }
     if (url === '/sitemap.xml') return sitemap(req, res);
+    if (url === '/robots.txt') return senden(req, res, 200, `User-agent: *\nDisallow: /api/\nDisallow: /admin\n\nSitemap: ${BASIS}/sitemap.xml\n`, { 'Content-Type': TYPEN['.txt'], 'Cache-Control': 'public, max-age=3600' });
     if (url === '/404.html') return nichtGefunden(req, res);
     if (datei(req, res, url)) return;
     nichtGefunden(req, res);

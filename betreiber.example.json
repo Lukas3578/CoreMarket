@@ -1,0 +1,6 @@
+{
+  "name": "Vorname Nachname",
+  "anschrift": ["Straße 1", "12345 Ort", "Deutschland"],
+  "email": "kontakt@example.de",
+  "hoster": "Name des Server-Anbieters, Ort"
+}

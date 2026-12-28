@@ -6,22 +6,34 @@
         <p class="einleitung" id="ueber">CoreMarket kauft und verkauft Spawner zu festen Preisen. Du öffnest ein Ticket in unserem Discord, ein Händler aus CM0 oder CM1 trifft dich im Spiel, und der Preis steht vorher schriftlich fest.</p>
         <div class="aktionen">
           <a class="knopf gross discord-link" href="{{DISCORD}}" target="_blank" rel="noopener">Ticket im Discord öffnen</a>
-          <a class="knopf gross zweit" href="/preise#rechner">Preis ausrechnen</a>
+          <a class="knopf gross zweit" href="/ablauf">So läuft ein Handel</a>
         </div>
-        <p class="held-fuss">Neu hier? In <a href="/ablauf">vier Schritten</a> erklärt, wie ein Handel abläuft.</p>
       </div>
 
-      <div class="tafel" aria-labelledby="t-tafel">
-        <div class="tafel-kopf">
-          <h2 id="t-tafel">Spawner-Preise</h2>
-          <a href="/preise">Alle Preise</a>
+      <div class="buehne" id="buehne">
+        <canvas id="kern" width="480" height="420" aria-hidden="true"></canvas>
+        <div class="angebot" id="angebot" hidden>
+          <div class="angebot-kopf">
+            <h2 id="angebot-name"></h2>
+            <div class="angebot-menge">
+              <button type="button" data-plus="-1" aria-label="Einen weniger">−</button>
+              <input type="number" id="angebot-menge" value="1" min="1" max="10000" inputmode="numeric" aria-label="Menge">
+              <button type="button" data-plus="1" aria-label="Einen mehr">+</button>
+            </div>
+          </div>
+          <dl aria-live="polite">
+            <div><dt>Du zahlst</dt><dd class="gold-text" id="angebot-kauf"></dd></div>
+            <div><dt>Du bekommst</dt><dd class="gruen-text" id="angebot-verkauf"></dd></div>
+          </dl>
+          <p class="angebot-info"><span id="angebot-info"></span> <a id="angebot-link" href="/preise">Alle Details</a></p>
         </div>
-        <div class="tafel-spalten" aria-hidden="true"><span>Spawner</span><span>Du zahlst</span><span>Du bekommst</span></div>
-        <ol class="tafel-liste" id="preistafel">
-          <li class="tafel-lade"></li><li class="tafel-lade"></li><li class="tafel-lade"></li><li class="tafel-lade"></li><li class="tafel-lade"></li>
-        </ol>
-        <p class="tafel-fuss">Preise pro Spawner. „Du zahlst“ gilt, wenn du bei uns kaufst, „Du bekommst“, wenn du an uns verkaufst.</p>
       </div>
+    </div>
+
+    <div class="breite">
+      <div class="leiste" id="leiste" role="radiogroup" aria-label="Spawner auswählen"></div>
+      <p class="leiste-text"><span><b class="gold-text">Gold</b> zahlst du an uns, <b class="gruen-text">Grün</b> bekommst du von uns. Preise pro Spawner.</span> <a href="/preise">Ganze Preisliste</a></p>
+      <noscript><p class="leiste-text"><a href="/preise">Zu den Spawner-Preisen</a></p></noscript>
     </div>
   </section>
 
@@ -34,6 +46,22 @@
     <section class="block merk-block" id="merk-block" hidden>
       <div class="block-kopf"><h2>Deine Merkliste</h2><a href="/merkliste">Alle ansehen</a></div>
       <div class="chips" id="merk-chips"></div>
+    </section>
+
+    <section class="pruefung" aria-labelledby="t-pruef">
+      <div class="pruefung-text">
+        <h2 id="t-pruef">Gehört er zu uns?</h2>
+        <p>Wir handeln nur über Tickets in unserem Discord. Prüf jeden Namen, bevor du im Spiel etwas übergibst.</p>
+        <form class="k-check" id="k-check" autocomplete="off">
+          <input maxlength="17" spellcheck="false" placeholder="Name aus dem Spiel" aria-label="Name prüfen">
+          <p class="k-check-ergebnis" id="k-check-ergebnis" aria-live="polite">Tipp einen Namen ein, wir prüfen ihn sofort gegen unsere Mitgliederliste.</p>
+        </form>
+        <p class="pruefung-links"><a href="/clan">Ganze Clan-Liste</a> <a href="/wiki/scammer-erkennen">Scammer erkennen</a></p>
+      </div>
+      <div class="pruefung-koepfe">
+        <h3 id="k-clan-titel">Unsere Händler</h3>
+        <div class="koepfe" id="k-koepfe"></div>
+      </div>
     </section>
 
     <section class="block" aria-labelledby="t-ablauf">
@@ -64,22 +92,12 @@
       </div>
     </section>
 
-    <section class="block-paar">
+    <section class="block-einzeln">
       <div class="block">
         <div class="block-kopf"><h2>Neueste Bewertungen</h2><a href="/bewertungen">Alle ansehen</a></div>
         <p class="block-info" id="vouch-schnitt-kurz">Was Kunden nach ihrem Handel sagen.</p>
         <ul class="zeilen" id="liste-vouches"><li class="zeile lade"></li><li class="zeile lade"></li><li class="zeile lade"></li></ul>
         <div class="haendler-leiste" id="haendler-leiste" hidden></div>
-      </div>
-      <div class="block">
-        <div class="block-kopf"><h2>Gehört er zu uns?</h2><a href="/wiki/scammer-erkennen">Scammer erkennen</a></div>
-        <p class="block-info">Wir handeln nur über Tickets in unserem Discord. Prüf jeden Namen, bevor du im Spiel etwas übergibst.</p>
-        <form class="k-check" id="k-check" autocomplete="off">
-          <input maxlength="17" spellcheck="false" placeholder="Name aus dem Spiel" aria-label="Name prüfen">
-          <p class="k-check-ergebnis" id="k-check-ergebnis" aria-live="polite">Tipp einen Namen ein, wir prüfen ihn sofort gegen unsere Mitgliederliste.</p>
-        </form>
-        <h3 class="block-unter" id="k-clan-titel">Unsere Händler</h3>
-        <div class="koepfe" id="k-koepfe"></div>
       </div>
     </section>
 

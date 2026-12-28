@@ -12,7 +12,7 @@
   const datum = t => new Date(t).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
   const uhr = t => new Date(t).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
   const vor = t => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? 'gerade eben' : s < 3600 ? `vor ${Math.round(s / 60)} Min.` : s < 86400 ? `vor ${Math.round(s / 3600)} Std.` : `am ${datum(t)}`; };
-  const kopf = n => `https://mc-heads.net/avatar/${encodeURIComponent(String(n).replace(/^[.*]/, ''))}/24`;
+  const kopf = n => `/bild/kopf/${encodeURIComponent(String(n).replace(/^[.*]/, ''))}/24.png`;
   const MC = /^[.*]?[A-Za-z0-9_]{2,16}$/;
 
   /* ---------- Login merken */

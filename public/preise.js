@@ -24,7 +24,7 @@
   const heuteOderTag = t => { const d = new Date(t), h = new Date(); const g = new Date(h); g.setDate(h.getDate() - 1); return d.toDateString() === h.toDateString() ? 'heute' : d.toDateString() === g.toDateString() ? 'gestern' : `am ${tagKurz(t)}`; };
   const vor = t => { const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? 'gerade eben' : s < 3600 ? `vor ${Math.round(s / 60)} Min.` : s < 86400 ? `vor ${Math.round(s / 3600)} Std.` : `${heuteOderTag(t)}`; };
   const dauer = ms => { const m = Math.max(1, Math.round(ms / 60000)); return m < 60 ? `${m} Min.` : `${Math.floor(m / 60)} Std. ${m % 60 ? `${m % 60} Min.` : ''}`.trim(); };
-  const kopf = n => `https://mc-heads.net/avatar/${encodeURIComponent(String(n).replace(/^[.*]/, ''))}/24`;
+  const kopf = n => `/bild/kopf/${encodeURIComponent(String(n).replace(/^[.*]/, ''))}/24.png`;
 
   /* ---------- Item-Bilder: gerenderte Inventar-Icons (rendermite), sonst Item-Textur, sonst Block-Textur, sonst Kürzel */
   const BILDER = W.dataset.bilder || '', ICONS = W.dataset.icons || '';

@@ -15,7 +15,7 @@
   const datum = t => new Date(t).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
   const zeit = t => new Date(t).toLocaleString('de-DE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const tausend = n => Number(n || 0).toLocaleString('de-DE');
-  const kopf = name => `https://mc-heads.net/avatar/${encodeURIComponent(String(name).replace(/^[.*]/, ''))}/32`;
+  const kopf = name => `/bild/kopf/${encodeURIComponent(String(name).replace(/^[.*]/, ''))}/32.png`;
   const text = (sel, t) => { const el = $(sel); if (el) el.textContent = t; return el; };
   const FEHLER = 'Die aktuellen Daten sind gerade nicht erreichbar. Schau im Discord vorbei – dort stehen die Preise immer aktuell.';
 
@@ -206,7 +206,7 @@
       const l = c.mitglieder.filter(m => !q || m.name.toLowerCase().includes(q));
       if (q && !l.length) return '';
       return `<div class="clan"><h3><span class="kuerzel">${esc(c.key)}</span> ${esc(c.name)}<span class="anz">${tausend(c.anzahl)} Mitglied${c.anzahl === 1 ? '' : 'er'}</span></h3>
-        ${l.length ? `<ul class="spieler">${l.map((m, i) => `<li style="--i:${i}"><a class="spieler-link" href="/spieler/${encodeURIComponent(m.name)}" title="Dabei seit ${esc(datum(m.seit))}"><img src="${kopf(m.name)}" alt="" width="32" height="32" loading="lazy"><span>${markiere(m.name)}</span></a></li>`).join('')}</ul>` : '<p class="leer">Noch keine Mitglieder eingetragen.</p>'}</div>`;
+        ${l.length ? `<ul class="spieler">${l.map((m, i) => `<li style="--i:${i}"><a class="spieler-link" href="/spieler/${encodeURIComponent(m.name)}" title="Dabei seit ${esc(datum(m.seit))}"><img src="${kopf(m.name)}" alt="" width="40" height="40" loading="lazy"><span>${markiere(m.name)}<small>seit ${esc(new Date(m.seit).toLocaleDateString('de-DE', { month: 'short', year: 'numeric' }))}</small></span></a></li>`).join('')}</ul>` : '<p class="leer">Noch keine Mitglieder eingetragen.</p>'}</div>`;
     }).join('');
     const neu = html || `<p class="leer treffer-nein">Niemand mit „${esc(filter)}“ in unserem Clan. Wer nicht hier steht, handelt nicht in unserem Namen.</p>`;
     if (ziel.dataset.stand === neu) return;
@@ -361,7 +361,7 @@
     if (v >= 0.001) { const k = v * 1000; return z(k, k >= 100 ? 0 : k >= 10 ? 1 : 2) + 'K'; }
     return z(v * 1e6, 0);
   };
-  const kopf24 = name => `https://mc-heads.net/avatar/${encodeURIComponent(String(name).replace(/^[.*]/, ''))}/32`;
+  const kopf24 = name => `/bild/kopf/${encodeURIComponent(String(name).replace(/^[.*]/, ''))}/32.png`;
   const staffelText = (ab, st, kaufen) => ab && !leer(st) ? `ab ${ab} Stück ${preis(st)}${kaufen ? '' : ''}` : '';
 
   /* ---------- Online-Zahl oben ---------- */
@@ -407,21 +407,8 @@
     kachelnGezeigt = true;
   }
 
-  /* ---------- Preistafel auf der Startseite: jeder Spawner mit beiden Preisen ---------- */
-  function preistafelZeigen(P) {
-    const ziel = $('#preistafel');
-    if (!ziel) return;
-    const zelle = (wert, klasse, leerText) => leer(wert) ? `<span class="tafel-preis aus">${leerText}</span>` : `<span class="tafel-preis ${klasse}">${preis(wert)}</span>`;
-    const html = P.spawner.map(s => `<li><a class="tafel-zeile" href="/spawner/${slug(s.name)}">
-      <span class="tafel-name"><span class="tafel-icon">${spawnerIcon(s.name)}</span><b>${esc(s.name)}</b></span>
-      ${zelle(s.verkauf, 'du-zahlst', 'kein Verkauf')}${zelle(s.ankauf, 'du-bekommst', 'kein Ankauf')}</a></li>`).join('')
-      || '<li class="tafel-leer">Gerade sind keine Preise eingetragen. Im Discord stehen sie immer aktuell.</li>';
-    if (ziel.dataset.stand !== html) { ziel.innerHTML = html; ziel.dataset.stand = html; }
-  }
-
   /* ---------- Listen „Wir verkaufen“ / „Wir kaufen“ ---------- */
   function listenZeigen(P) {
-    preistafelZeigen(P);
     const zeile = (s, wert, ab, st, klasse, info) => `<li><a class="zeile" href="/spawner/${slug(s.name)}">
       <span class="z-icon">${spawnerIcon(s.name)}</span>
       <span class="z-text"><b>${esc(s.name)} Spawner</b><small>${ab && !leer(st) ? `ab ${ab} Stück nur ${preis(st)}` : info}</small></span>
@@ -1067,8 +1054,9 @@
     const alle = (d.clans || []).flatMap(c => c.mitglieder.map(m => m.name));
     const koepfe = $('#k-koepfe');
     if (koepfe && alle.length) {
-      text('#k-clan-titel', `${tausend(alle.length)} Händler in CM0 und CM1`);
-      koepfe.innerHTML = alle.slice(0, 24).map(n => `<a href="/spieler/${encodeURIComponent(n)}" title="${esc(n)}"><img src="${kopf24(n)}" alt="${esc(n)}" width="36" height="36" loading="lazy"></a>`).join('') + (alle.length > 24 ? `<a class="k-mehr" href="/clan">${alle.length - 24} weitere</a>` : '');
+      text('#k-clan-titel', `${tausend(alle.length)} Händler`);
+const html = (d.clans || []).filter(c => c.mitglieder.length).map(c => `<div class="koepfe-clan"><p>${esc(c.name)} <small>${esc(c.key)}, ${tausend(c.anzahl)}</small></p><div>${c.mitglieder.slice(0, 32).map(m => `<a href="/spieler/${encodeURIComponent(m.name)}" title="${esc(m.name)}"><img src="${kopf24(m.name)}" alt="${esc(m.name)}" width="40" height="40" loading="lazy"></a>`).join('')}${c.mitglieder.length > 32 ? `<a class="k-mehr" href="/clan">${c.mitglieder.length - 32} weitere</a>` : ''}</div></div>`).join('');
+      if (koepfe.dataset.stand !== html) { koepfe.innerHTML = html; koepfe.dataset.stand = html; }
     }
     if (karussellGefuellt) return;
     karussellGefuellt = true;
@@ -1227,6 +1215,7 @@
     if (d.vouches?.anzahl) text('#weg-vouch', `${komma(d.vouches.schnitt)} ★ aus ${tausend(d.vouches.anzahl)} Bewertungen`);
     if (d.stand) text('#fuss-stand', `Daten vom ${zeit(d.stand)}${d._alt ? ' (Bot gerade nicht erreichbar)' : ''}`);
     erstesMal = false;
+    document.dispatchEvent(new CustomEvent('cm-daten', { detail: d }));
   }
 
   function fehler(t) {
@@ -1237,7 +1226,6 @@
     if ($('#vorschau')) $('#vorschau').innerHTML = `<p class="leer">${esc(t)}</p>`;
     if ($('#clans') && !CLANS.length) $('#clans').innerHTML = `<p class="leer">${esc(t)}</p>`;
     kaefigSetzen({ name: 'Preise', preis: '?', art: 'gerade nicht erreichbar' });
-    if ($('#preistafel')) $('#preistafel').innerHTML = `<li class="tafel-leer">${esc(t)}</li>`;
   }
 
   async function laden() {
@@ -1251,6 +1239,9 @@
       return false;
     }
   }
+
+  // Für start.js (Startseite)
+  window.CM = { esc, preis, slug, tausend, ruhig, spawnerIcon, farbe: n => mob(n), daten: () => DATEN };
 
   discord();
   if (start.daten) anwenden(start.daten);

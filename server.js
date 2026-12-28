@@ -28,8 +28,8 @@ const PREISE_DEMO = (process.env.PREISE_DEMO || 'auto').toLowerCase();
 const BILDER_HOST = (() => { try { return new URL(BILDER.replace(/[{}]/g, '')).origin; } catch { return ''; } })();
 // Fertig gerenderte Inventar-Icons (Blöcke als 3D-Würfel, Treppen als Treppe …) von rendermite, {id} = z. B. tuff_stairs.
 // Fehlt ein Icon, nimmt die Seite die Textur von ITEM_BILDER.
-const ICONS = process.env.ITEM_ICONS || 'https://assets.rendermite.dev/icons/26.3/items/minecraft/{id}.webp';
-const ICONS_HOST = (() => { try { return new URL(ICONS.replace(/[{}]/g, '')).origin; } catch { return ''; } })();
+const ITEM_ICON_URL = process.env.ITEM_ICONS || 'https://assets.rendermite.dev/icons/26.3/items/minecraft/{id}.webp';
+const ICONS_HOST = (() => { try { return new URL(ITEM_ICON_URL.replace(/[{}]/g, '')).origin; } catch { return ''; } })();
 const PUBLIC = path.join(__dirname, 'public');
 const START = Date.now();
 
@@ -193,7 +193,7 @@ function baueSeiten() {
       .replaceAll('{{SEITE}}', s.datei)
       .replaceAll('{{DISCORD}}', escAttr(DISCORD))
       .replaceAll('{{BILDER}}', escAttr(BILDER))
-      .replaceAll('{{ICONS}}', escAttr(ICONS))
+      .replaceAll('{{ICONS}}', escAttr(ITEM_ICON_URL))
       .replace('</body>', () => (s.skript ? `<script src="/konto.js?v=${v('/konto.js')}" defer></script>\n` : '') + (s.js ? `<script src="/${s.js}?v=${v('/' + s.js)}" defer></script>\n` : '') + '</body>');
     fertig.set(s.pfad, html);
   }

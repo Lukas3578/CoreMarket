@@ -128,6 +128,7 @@ const SEITEN = [
   { pfad: '/datenschutz', datei: 'datenschutz', menue: false, titel: 'Datenschutzerklärung – CoreMarket',
     beschreibung: 'Welche Daten core.mar-ket.de verarbeitet, warum, wie lange und welche Rechte du hast.' },
   { pfad: '/admin', datei: 'admin', menue: false, intern: true, js: 'admin.js', titel: 'Admin – CoreMarket', beschreibung: 'Clan-Verwaltung für das CoreMarket-Team.' },
+  { pfad: '/anmelden', datei: 'anmelden', menue: false, intern: true, titel: 'Anmelden – CoreMarket', beschreibung: 'Mit HugoAuth bei CoreMarket anmelden.' },
   // Ein Profil pro Clan-Mitglied: /spieler/<name>
   { pfad: '/spieler/{{SLUG}}', datei: 'spieler', menue: false, aktiv: '/spieler', dynamisch: true, titel: '{{SPIELER}} auf HugoSMP – CoreMarket',
     beschreibung: '{{SPIELER}} auf HugoSMP: was er gerade im Auktionshaus verkauft, Orders, Skin und Bewertungen.' },
@@ -188,6 +189,7 @@ const ICONS = {
   wiki: '<path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H20v15H5.5A1.5 1.5 0 0 0 4 19.5z"/><path d="M4 19.5A1.5 1.5 0 0 0 5.5 21H20v-3"/>',
   fragen: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
   abo: '<path d="m3 8 4.5 4L12 5l4.5 7L21 8l-2 11H5z"/>',
+  konto: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
   discord: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
   live: '<path d="M3 12h4l3-8 4 16 3-8h4"/>',
   spieler: '<circle cx="11" cy="8" r="4"/><path d="M4 21a7 7 0 0 1 11-5.7"/><circle cx="18" cy="17" r="3"/><path d="m22 21-1.8-1.8"/>',
@@ -212,7 +214,7 @@ function seitenleiste(s) {
 function kopfLinks(s) {
   const aktiv = s.aktiv || s.pfad;
   const a = (pfad, name, ico, extra = '') => `<a class="kopf-knopf${pfad === aktiv ? ' aktiv' : ''}" href="${pfad}" aria-label="${escAttr(name)}" title="${escAttr(name)}"${pfad === s.pfad ? ' aria-current="page"' : ''}>${icon(ico)}${extra}</a>`;
-  return a('/merkliste', 'Merkliste', 'merken', '<b class="merk-zahl" hidden></b>') + a('/abo', 'Abo: Endertruhe und Inventar ansehen', 'abo');
+  return a('/anmelden', 'Mit HugoAuth anmelden', 'konto') + a('/merkliste', 'Merkliste', 'merken', '<b class="merk-zahl" hidden></b>') + a('/abo', 'Abo: Endertruhe und Inventar ansehen', 'abo');
 }
 function fussNav() {
   return `<nav class="fuss-nav" aria-label="Alle Seiten">${FUSS.map(([t, l]) => `<div><p class="fuss-titel">${t}</p>${l.map(([p, n]) => `<a href="${p}">${escAttr(n)}</a>`).join('')}</div>`).join('')}<div><p class="fuss-titel">Discord</p><a class="discord-link" href="${escAttr(DISCORD)}" target="_blank" rel="noopener">Server beitreten</a><a href="/wiki/ticket-oeffnen">Ticket öffnen</a></div></nav>`;
@@ -320,6 +322,35 @@ async function bildHttp(req, res, url) {
   if (!b) return nichtGefunden(req, res);
   if (b.umleiten) { res.writeHead(302, { ...SICHERHEIT, Location: b.umleiten, 'Cache-Control': 'public, max-age=86400' }); return res.end(); }
   senden(req, res, b.status, b.inhalt, { 'Content-Type': b.typ, 'Cache-Control': `public, max-age=${b.cache}` });
+}
+
+/* ---------- Mit HugoAuth anmelden (hugoauth.js) ---------- */
+const HUGO = require('./hugoauth')({ datei: process.env.HUGOAUTH_DATEI || path.join(__dirname, 'daten', 'hugoauth.json') });
+async function hugo(req, res, url, lokal) {
+  const q = new URL(req.url, 'http://x').searchParams;
+  const zu = (ziel, cookies) => { res.writeHead(302, { ...SICHERHEIT, Location: ziel, 'Cache-Control': 'no-store', ...(cookies ? { 'Set-Cookie': cookies } : {}) }); res.end(); };
+  const zeigen = (status, inhalt) => {
+    let vorlage = SEITEN_HTML.get('/anmelden').replace('<!--HUGOAUTH-->', () => inhalt);
+    if (winterzeit()) vorlage = winterlich(vorlage);
+    senden(req, res, status, Buffer.from(vorlage), { 'Content-Type': TYPEN['.html'], 'Cache-Control': 'no-store' });
+  };
+  const knopf = '<p><a class="knopf" href="/auth/hugo/login">Mit HugoAuth anmelden</a></p>';
+  const redirect = process.env.HUGOAUTH_REDIRECT_URI || `${lokal ? `http://${req.headers.host}` : BASIS}/auth/hugo/callback`;
+  try {
+    if (url === '/anmelden') {
+      const s = HUGO.sitzung(req);
+      if (s) return zeigen(200, `<p>Du bist angemeldet als <b>${escAttr(s.name)}</b>.</p><p><a class="knopf" href="/auth/hugo/logout?t=${s.csrf}">Abmelden</a></p>`);
+      return zeigen(200, HUGO.bereit ? `<p>Melde dich mit deinem HugoSMP-Konto an.</p>${knopf}` : '<p>Die Anmeldung ist noch nicht eingerichtet.</p>');
+    }
+    if (url === '/auth/hugo/logout') { const c = HUGO.abmelden(req, q.get('t')); return zu('/anmelden', c && [c]); }
+    if (!HUGO.bereit) return zu('/anmelden');
+    if (url === '/auth/hugo/login') { const r = await HUGO.start(redirect); return zu(r.ziel, [r.cookie]); }
+    if (url === '/auth/hugo/callback') return zu('/anmelden', await HUGO.fertig(req, q));
+    return nichtGefunden(req, res);
+  } catch (e) {
+    console.warn(`[hugoauth] ${e.message}`);
+    return zeigen(502, `<p>Die Anmeldung hat nicht geklappt. Versuch es nochmal.</p>${knopf}`);
+  }
 }
 
 /* ---------- Abo: Anfragen an den Bot durchreichen ---------- */
@@ -480,6 +511,7 @@ const server = http.createServer(async (req, res) => {
       if (url !== '/health' && !url.startsWith('/api/') && !url.startsWith('/bild/') && (url === '/404.html' || !dateien.has(url))) return weiter(req, res, BASIS + encodeURI(url) + new URL(req.url, 'http://x').search);
     } else if (url === '/admin' && !testRechner) return weiter(req, res, ADMIN_URL);
 
+    if (url === '/anmelden' || url.startsWith('/auth/hugo/')) return await hugo(req, res, url, testRechner);
     if (url === '/health' || url === '/healthz') return json(req, res, 200, { ok: true, laufzeit: Math.round((Date.now() - START) / 1000), daten: cache.daten ? Math.round((Date.now() - cache.zeit) / 1000) + 's alt' : 'keine', fehler: cache.fehler });
     if (url.startsWith('/bild/')) return await bildHttp(req, res, url);
     if (url === '/api/preise' || url.startsWith('/api/preise/')) return await preise(req, res, url);

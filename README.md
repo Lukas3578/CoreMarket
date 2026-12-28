@@ -126,6 +126,24 @@ cd /app/coremarket-website
 BOT_ADMIN_URL=http://127.0.0.1:9100 pm2 restart coremarket-web --update-env && pm2 save
 ```
 
+## Mit HugoAuth anmelden
+
+Seite `/anmelden`, Code in `hugoauth.js`. Das Secret auf dem Server eintragen (`daten/` kommt nie ins Repository):
+
+```bash
+mkdir -p daten && cp hugoauth.example.json daten/hugoauth.json
+nano daten/hugoauth.json
+chmod 600 daten/hugoauth.json
+pm2 restart coremarket-web
+```
+
+Adressen bei HugoSMP unter „Zurück zu deiner Website“:
+
+- Live und Test: `https://core.mar-ket.de/auth/hugo/callback`
+- Eigener Rechner: `http://localhost:3000/auth/hugo/callback`
+
+Statt der Datei gehen auch `HUGOAUTH_CLIENT_SECRET`, `HUGOAUTH_CLIENT_ID`, `HUGOAUTH_ISSUER`, `HUGOAUTH_SCOPE`, `HUGOAUTH_REDIRECT_URI`.
+
 ## Betreiberdaten
 
 ```bash

@@ -1,4 +1,6 @@
 {
   "clientId": "4caygyqf",
-  "clientSecret": ""
+  "clientSecret": "",
+  "apiKey": "",
+  "testPreise": false
 }

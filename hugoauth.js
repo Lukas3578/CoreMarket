@@ -14,8 +14,10 @@ module.exports = ({ datei, env = process.env }) => {
   const AUSSTELLER = String(env.HUGOAUTH_ISSUER || d.aussteller || 'https://www.hugosmp.net/oauth').replace(/\/+$/, '');
   const CLIENT_ID = String(env.HUGOAUTH_CLIENT_ID || d.clientId || '4caygyqf').trim();
   const SECRET = String(env.HUGOAUTH_CLIENT_SECRET || d.clientSecret || '').trim();
-  const SCOPE = env.HUGOAUTH_SCOPE || d.scope || 'openid profile';
+  const SCOPE = env.HUGOAUTH_SCOPE || d.scope || 'openid';
 
+  // Sobald ein Live-Schlüssel da ist, zählen nur noch echte Logins (keine Tester)
+  const NUR_LIVE = String(env.HUGOSMP_API_KEY || d.apiKey || '').startsWith('hsmp_live_');
   const SITZUNG_MS = 7 * 86400000, ANFRAGE_MS = 10 * 60000;
   const anfragen = new Map();  // state -> { verifier, nonce, redirect, bis }
   const sitzungen = new Map(); // id -> { name, sub, csrf, bis }
@@ -73,10 +75,16 @@ module.exports = ({ datei, env = process.env }) => {
     else headers.authorization = 'Basic ' + Buffer.from(`${encodeURIComponent(CLIENT_ID)}:${encodeURIComponent(SECRET)}`).toString('base64');
     const t = await holeJson(k.token_endpoint, { method: 'POST', headers, body: body.toString() });
 
-    // Das ID-Token kommt direkt vom Token-Endpunkt über TLS, deshalb reicht die Prüfung der Angaben (OIDC Core 3.1.3.7)
     let wer = {};
-    if (t.id_token) {
-      wer = JSON.parse(Buffer.from(String(t.id_token).split('.')[1] || '', 'base64url').toString('utf8'));
+    if (!t.id_token) throw new Error('Kein ID-Token von HugoAuth');
+    {
+      const [kopf, inhalt, unterschrift] = String(t.id_token).split('.');
+      const lies = s => JSON.parse(Buffer.from(s || '', 'base64url').toString('utf8'));
+      const { alg, kid } = lies(kopf);
+      const jwk = (await holeJson(k.jwks_uri)).keys.find(x => x.kty === 'RSA' && (!kid || x.kid === kid));
+      if (alg !== 'RS256' || !jwk || !crypto.verify('RSA-SHA256', Buffer.from(`${kopf}.${inhalt}`), crypto.createPublicKey({ key: jwk, format: 'jwk' }), Buffer.from(unterschrift || '', 'base64url'))) throw new Error('ID-Token: falsche Unterschrift');
+      wer = lies(inhalt);
+      if (NUR_LIVE && wer.mode !== 'live') throw new Error('ID-Token: kein Live-Login');
       if (wer.iss !== (k.issuer || AUSSTELLER)) throw new Error('ID-Token: falscher Aussteller');
       if (![].concat(wer.aud).includes(CLIENT_ID)) throw new Error('ID-Token: falsche Client-ID');
       if (!(wer.exp * 1000 > Date.now() - 60000)) throw new Error('ID-Token: abgelaufen');

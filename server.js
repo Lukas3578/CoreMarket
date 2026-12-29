@@ -406,9 +406,23 @@ const SPIELER = require('./spieler')({
   istDemo: () => PREISE_DEMO === 'an' || PREISE_DEMO === 'true' || PREISE_DEMO === '1',
 });
 
+// Offizielle HugoSMP-API (hugomarkt.js). Mit hsmp_live_ ersetzt sie die Preise vom Bot.
+// Testschlüssel liefern nur Beispieldaten und werden deshalb nur mit "testPreise": true benutzt.
+const HUGOMARKT = (() => {
+  let d = {}; try { d = JSON.parse(fs.readFileSync(process.env.HUGOAUTH_DATEI || path.join(__dirname, 'daten', 'hugoauth.json'), 'utf8')); } catch { /* keine Datei */ }
+  const k = String(process.env.HUGOSMP_API_KEY || d.apiKey || '').trim();
+  return k.startsWith('hsmp_live_') || (k && d.testPreise === true) ? require('./hugomarkt')({ schluessel: k, basis: process.env.HUGOSMP_API_URL }) : null;
+})();
+
 async function preise(req, res, url) {
   const id = url === '/api/preise' ? '' : url.slice('/api/preise/'.length).toLowerCase().replace(/^minecraft:/, '');
   if (id && !/^[a-z0-9_]{1,64}$/.test(id)) return json(req, res, 404, { error: 'Dieses Item gibt es nicht.' });
+  if (HUGOMARKT) {
+    try {
+      const d = id ? await HUGOMARKT.item(id) : await HUGOMARKT.uebersicht();
+      return d ? json(req, res, 200, d, { 'Cache-Control': 'public, max-age=30' }) : json(req, res, 404, { error: 'Zu diesem Item gibt es noch keine Preise.' });
+    } catch { return json(req, res, 503, { error: 'Die Preise sind gerade nicht erreichbar. Versuch es gleich nochmal.' }, { 'Retry-After': '60' }); }
+  }
   const demo = PREISE_DEMO === 'an' || PREISE_DEMO === 'true' || PREISE_DEMO === '1';
   let c = null;
   if (!demo) c = await preisHolen(id || '_alle', id ? `${PREISE_API}/${encodeURIComponent(id)}` : PREISE_API, id ? 60000 : 45000);

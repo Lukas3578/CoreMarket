@@ -220,12 +220,12 @@
         <div class="ao-preis ah">
           <p class="ao-p-titel">Auktionshaus <small>billigster pro Stück</small></p>
           <p class="ao-p-wert">${preis(a.min)}</p>
-          <p class="hinweis">Ø erste Seite <b>${preis(a.schnitt)}</b>, ${tausend(a.anzahl)} Angebot${a.anzahl === 1 ? '' : 'e'}</p>
+          <p class="hinweis">${d.quelle ? `Verkaufspreis <b>${preis(d.preis)}</b>, gestern ${tausend(d.verkauft)} verkauft` : `Ø erste Seite <b>${preis(a.schnitt)}</b>, ${tausend(a.anzahl)} Angebot${a.anzahl === 1 ? '' : 'e'}`}</p>
         </div>
         <div class="ao-preis order">
           <p class="ao-p-titel">Orders <small>beste Order pro Stück</small></p>
           <p class="ao-p-wert">${preis(o.max)}</p>
-          <p class="hinweis">${o.anzahl ? `Ø <b>${preis(o.schnitt)}</b>, ${tausend(o.anzahl)} Order${o.anzahl === 1 ? '' : 's'}` : 'Gerade sucht niemand dieses Item.'}</p>
+          <p class="hinweis">${d.quelle && !leer(o.max) ? 'Höchste offene Order' : o.anzahl ? `Ø <b>${preis(o.schnitt)}</b>, ${tausend(o.anzahl)} Order${o.anzahl === 1 ? '' : 's'}` : 'Gerade sucht niemand dieses Item.'}</p>
         </div>
         <div class="ao-preis spanne${flip ? ' flip' : ''}">
           <p class="ao-p-titel">${flip ? 'Flip-Chance' : 'Spanne'} <small>${flip ? 'Order zahlt mehr als das AH' : 'AH minus Order'}</small></p>
@@ -243,14 +243,14 @@
           <h3>Preistrend</h3>
           <div class="ao-tabs klein" role="tablist" aria-label="Zeitraum">${BEREICHE.map(([k, l]) => `<button type="button" role="tab" data-bereich="${k}" aria-selected="${k === bereich}">${l}</button>`).join('')}</div>
         </div>
-        <div class="ao-legende">${[['ahMin', 'AH billigster', 'ah'], ['ahSchnitt', 'AH Ø erste Seite', 'ah2'], ['orderMax', 'Beste Order', 'or']].map(([k, l, c]) => `<button type="button" class="${c}" data-reihe="${k}" aria-pressed="${!aus.has(k)}"><i></i>${l}</button>`).join('')}</div>
+        <div class="ao-legende">${[['ahMin', d.quelle ? 'Verkaufspreis' : 'AH billigster', 'ah'], ['ahSchnitt', 'AH Ø erste Seite', 'ah2'], ['orderMax', 'Beste Order', 'or']].map(([k, l, c]) => `<button type="button" class="${c}" data-reihe="${k}" aria-pressed="${!aus.has(k)}"><i></i>${l}</button>`).join('')}</div>
         <div class="ao-graph" id="ao-graph"></div>
       </div>
-      <div class="ao-angebote">
+      <div class="ao-angebote"${d.quelle ? ' hidden' : ''}>
         <div><h3>Billigste im Auktionshaus</h3>${(d.ahTop || []).length ? `<ol class="ao-a-liste">${d.ahTop.map(x => angebot(x, 'ah')).join('')}</ol>` : '<p class="leer">Beim letzten Scan gab es kein Angebot.</p>'}</div>
         <div><h3>Beste Orders</h3>${(d.orderTop || []).length ? `<ol class="ao-a-liste">${d.orderTop.map(x => angebot(x, 'or')).join('')}</ol>` : '<p class="leer">Beim letzten Scan gab es keine Order.</p>'}</div>
       </div>
-      <p class="hinweis ao-fuss">Angebote vom letzten Scan (${esc(vor((d.verlauf || []).filter(p => p.q !== 'l').pop()?.t || d.at))}). Kaufen und verkaufen geht nur im Spiel mit <b>/ah</b> und <b>/orders</b>.</p>`;
+      <p class="hinweis ao-fuss"${d.quelle ? ' hidden' : ''}>Angebote vom letzten Scan (${esc(vor((d.verlauf || []).filter(p => p.q !== 'l').pop()?.t || d.at))}). Kaufen und verkaufen geht nur im Spiel mit <b>/ah</b> und <b>/orders</b>.</p>`;
     const art = $('#ao-item');
     art.querySelector('.ao-zu').addEventListener('click', () => schliessen());
     art.querySelector('.ao-teilen').addEventListener('click', async e => {

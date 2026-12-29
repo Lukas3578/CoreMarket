@@ -144,6 +144,10 @@ Adressen bei HugoSMP unter „Zurück zu deiner Website“:
 
 Statt der Datei gehen auch `HUGOAUTH_CLIENT_SECRET`, `HUGOAUTH_CLIENT_ID`, `HUGOAUTH_ISSUER`, `HUGOAUTH_SCOPE`, `HUGOAUTH_REDIRECT_URI`.
 
+## Preise von der HugoSMP-API
+
+`hugomarkt.js` liest die Preise (nur lesend). Lese-Schlüssel bei `daten/hugoauth.json` als `apiKey` eintragen, prüfen mit `node hugomarkt.js`, dann neu starten. Mit `hsmp_live_` ersetzt die API die Bot-Preise auf `/auction-orders`. Testschlüssel (Beispieldaten) nur mit `"testPreise": true`. Verkäufernamen liefert die API nicht.
+
 ## Betreiberdaten
 
 ```bash
